@@ -77,7 +77,3 @@ def main():
         writer.writerows(rows)
     missing = [r['country'] for r in rows if not r['who_first_report']]
     print(f'saved data/ground_truth.csv ({len(rows)} countries, {len(missing)} not found in WHO updates: {missing})')
-
-
-if __name__ == '__main__':
-    main()
