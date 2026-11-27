@@ -50,10 +50,11 @@ Consequences:
 | Dataset | Source | Contents | Caveat |
 |---|---|---|---|
 | First case per country | Balcan et al. Additional file 1: Table 5 (12 countries) and Table 6 (93 countries by 18 June). Checked against the [Wikipedia timeline](https://en.wikipedia.org/wiki/2009_swine_flu_pandemic_timeline) and WHO regional reports, e.g. [WPRO](https://ojs.wpro.who.int/ojs/index.php/wpsar/article/view/108/8) | Symptom onset where known, else flight arrival, else confirmation date | Mixed date types. Confirmation can lag onset by weeks (Cuba: arrival 25 April, confirmed 13 May). Table 6 is headed "Confirmation" but the text says it uses onset where known, and some dates look early (Austria 17 April, Italy 23 April, Panama 24 April) |
+| WHO first report per country | [WHO Disease Outbreak News](https://www.who.int/emergencies/disease-outbreak-news), H1N1 updates 24 April to 6 July 2009 | Date each country first appears in WHO's daily update | Reporting date, a day or more after national confirmation. About one update per day survives, and update 36 (22 May) is missing |
 | Flight network | [OpenFlights](https://openflights.org/data) (`airports.dat`, `routes.dat`, [GitHub](https://github.com/jpatokal/openflights/tree/master/data)) | 67,663 routes, 3,321 airports, 548 airlines | Routes only, no passenger numbers. Last updated June 2014 |
 | Populations | World Bank, 2009 | One population per country | Only needed at country level |
 
-Ground truth goes in a table of country, date, source and set (fitting or held out). The fitting set is Balcan et al.'s 12 countries minus the US: Canada, El Salvador, United Kingdom, Spain, Cuba, Costa Rica, Netherlands, Germany, France, Guatemala, Colombia. The held-out set is the 81 countries and territories in their Table 6, which includes territories such as Hong Kong, Puerto Rico and Bermuda, so patches must cover them. Each date records its type (onset, arrival or confirmation). Dates that look like reporting artefacts get flagged.
+Ground truth goes in a table of country, date, source and set (fitting or held out). The fitting set is Balcan et al.'s 12 countries minus the US: Canada, El Salvador, United Kingdom, Spain, Cuba, Costa Rica, Netherlands, Germany, France, Guatemala, Colombia. The held-out set is the 81 countries and territories in their Table 6, which includes territories such as Hong Kong, Puerto Rico and Bermuda, so patches must cover them. Each date records its type (onset, arrival or confirmation). The WHO first-report date is one type for every country, so it is the default for scoring order on the held-out set. Dates that look like reporting artefacts get flagged.
 
 OpenFlights gives routes but not passenger numbers, so routes need weights. Options:
 
@@ -92,6 +93,7 @@ Not beating effective distance would still be a result.
 
 - [ ] 1. **Ground truth.** Country, first-case date, date type, source, set.
     - Done: Tables 5 and 6 of Balcan et al. Additional file 1 entered. Each Table 6 date checked against another source and its type recorded, since the table does not say which it is.
+    - Status: entered in `data/balcan_dates.csv`. `python -m contagio.ground_truth` adds the date each country first appeared in WHO's daily H1N1 updates and writes `data/ground_truth.csv`. Flagged countries checked, results in the `checked_*` columns: Austria, Italy and Macau use arrival dates; Panama's date is unsupported; Australia's is a later cluster; Solomon Islands had no confirmed case by 18 June and Puerto Rico's first case was linked to a cruise with no checkable date, so both are excluded.
 - [ ] 2. **Flight network.** OpenFlights loaded, airports grouped by country, one weighting applied.
     - Done: top destinations from Mexico roughly match Khan et al.
 - [ ] 3. **Single-patch SEIR.**

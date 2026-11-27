@@ -1,0 +1,95 @@
+country,iso3,set,onset,arrival,confirmed,table6,checked_date,checked_type,checked_source,notes,who_first_report,balcan_date,who_minus_balcan_days
+Mexico,MEX,origin,,,,,,,,Origin. Not in Balcan et al. tables,2009-04-24,,
+United States,USA,us,2009-03-28,,2009-04-21,,,,,In Balcan et al. 12. Discovery date: used only in the 12-country fit,2009-04-24,2009-03-28,27
+Canada,CAN,fitting,2009-04-11,2009-04-08,2009-04-23,,,,,,2009-04-27,2009-04-11,16
+El Salvador,SLV,fitting,,2009-04-19,2009-05-03,,,,,,2009-05-04,2009-04-19,15
+United Kingdom,GBR,fitting,2009-04-24,2009-04-21,2009-04-27,,,,,,2009-04-28,2009-04-24,4
+Spain,ESP,fitting,2009-04-25,2009-04-22,2009-04-27,,,,,,2009-04-27,2009-04-25,2
+Cuba,CUB,fitting,,2009-04-25,2009-05-13,,,,,,2009-05-13,2009-04-25,18
+Costa Rica,CRI,fitting,2009-04-25,2009-04-25,2009-05-02,,,,,,2009-05-02,2009-04-25,7
+Netherlands,NLD,fitting,,2009-04-27,2009-04-30,,,,,,2009-04-30,2009-04-27,3
+Germany,DEU,fitting,2009-04-28,,2009-04-29,,,,,,2009-04-29,2009-04-28,1
+France,FRA,fitting,,,2009-05-01,,,,,,2009-05-02,2009-05-01,1
+Guatemala,GTM,fitting,2009-05-01,,2009-05-05,,,,,,2009-05-06,2009-05-01,5
+Colombia,COL,fitting,,,2009-05-03,,,,,,2009-05-04,2009-05-03,1
+Israel,ISR,held_out,,,,2009-04-26,,,,,2009-04-28,2009-04-26,2
+New Zealand,NZL,held_out,,,,2009-04-25,,,,,2009-04-28,2009-04-25,3
+Austria,AUT,held_out,,,,2009-04-17,2009-04-29,confirmation,"Xinhua via China Daily, 28 Apr 2009 (Balcan et al. ref 41, archived); WHO update 5",Balcan et al. date is the flight arrival from Mexico,2009-04-29,2009-04-17,12
+Switzerland,CHE,held_out,,,,2009-04-29,,,,,2009-04-30,2009-04-29,1
+Ireland,IRL,held_out,,,,2009-04-30,,,,,2009-05-03,2009-04-30,3
+Denmark,DNK,held_out,,,,2009-04-29,,,,,2009-05-01,2009-04-29,2
+Hong Kong,HKG,held_out,,,,2009-04-30,,,,,2009-05-01,2009-04-30,1
+Italy,ITA,held_out,,,,2009-04-23,2009-05-02,confirmation,"AFP, 2 May 2009 (Balcan et al. ref 46, archived); WHO update 12",Balcan et al. date is the flight arrival from Mexico,2009-05-03,2009-04-23,10
+South Korea,KOR,held_out,,,,2009-04-28,,,,,2009-05-02,2009-04-28,4
+Portugal,PRT,held_out,,,,2009-04-30,,,,,2009-05-04,2009-04-30,4
+Sweden,SWE,held_out,,,,2009-05-06,,,,,2009-05-06,2009-05-06,0
+Argentina,ARG,held_out,,,,2009-04-27,,,,,2009-05-09,2009-04-27,12
+Poland,POL,held_out,,,,2009-05-05,,,,,2009-05-07,2009-05-05,2
+Japan,JPN,held_out,,,,2009-05-08,,,,,2009-05-09,2009-05-08,1
+Panama,PAN,held_out,,,,2009-04-24,2009-05-08,announcement,"EFE via Thaindian News, 9 May 2009 (Balcan et al. ref 53, archived); J Infect Dev Ctries, https://jidc.org/index.php/journal/article/view/20061677","Nothing found to support the Balcan et al. date. First case returned from the US, not Mexico",2009-05-09,2009-04-24,15
+Brazil,BRA,held_out,,,,2009-05-08,,,,,2009-05-08,2009-05-08,0
+Norway,NOR,held_out,,,,2009-05-06,,,,,2009-05-11,2009-05-06,5
+Australia,AUS,held_out,,,,2009-05-18,2009-05-09,announcement,"RNZ, 10 May 2009; MJA 2010;192(2) (Queensland); Australian National Influenza Surveillance Scheme annual report 2009","Identified 7 May, notified 8 May, announced 9 May, in a traveller from the US. Balcan et al. ref 55 is about Victoria's first cases, not Australia's",2009-05-09,2009-05-18,-9
+Finland,FIN,held_out,,,,2009-05-06,,,,,2009-05-13,2009-05-06,7
+Mainland China,CHN,held_out,,,,2009-05-09,,,,WHO tables count Hong Kong and Macau under China,2009-05-11,2009-05-09,2
+Thailand,THA,held_out,,,,2009-05-09,,,,,2009-05-13,2009-05-09,4
+Belgium,BEL,held_out,,,,2009-05-11,,,,,2009-05-15,2009-05-11,4
+Ecuador,ECU,held_out,,,,2009-05-10,,,,,2009-05-16,2009-05-10,6
+Peru,PER,held_out,,,,2009-05-10,,,,,2009-05-16,2009-05-10,6
+Malaysia,MYS,held_out,,,,2009-05-13,,,,,2009-05-17,2009-05-13,4
+Turkey,TUR,held_out,,,,2009-05-14,,,,,2009-05-17,2009-05-14,3
+Chile,CHL,held_out,,,,2009-05-16,,,,,2009-05-18,2009-05-16,2
+Honduras,HND,held_out,,,,2009-05-11,,,,,2009-05-25,2009-05-11,14
+India,IND,held_out,,,,2009-05-16,,,,,2009-05-17,2009-05-16,1
+Greece,GRC,held_out,,,,2009-05-17,,,,,2009-05-20,2009-05-17,3
+Philippines,PHL,held_out,,,,2009-05-18,,,,,2009-05-23,2009-05-18,5
+Russian Federation,RUS,held_out,,,,2009-05-18,,,,,2009-05-23,2009-05-18,5
+Paraguay,PRY,held_out,,,,2009-05-20,,,,,2009-06-01,2009-05-20,12
+Iceland,ISL,held_out,,,,2009-05-23,,,,,2009-05-25,2009-05-23,2
+Kuwait,KWT,held_out,,,,2009-05-23,,,,,2009-05-25,2009-05-23,2
+Lebanon,LBN,held_out,,,,2009-05-23,,,,,2009-06-03,2009-05-23,11
+Romania,ROU,held_out,,,,2009-05-23,,,,,2009-05-29,2009-05-23,6
+Bolivia,BOL,held_out,,,,2009-05-24,,,,,2009-06-01,2009-05-24,8
+United Arab Emirates,ARE,held_out,,,,2009-05-24,,,,,2009-06-08,2009-05-24,15
+Puerto Rico,PRI,excluded,,,,2009-05-24,,,,"Excluded: first case linked to a cruise, not air travel, and no checkable date. Balcan et al. ref 76 (AP via Zimbio, 26 May: governor announces first case, infected on a cruise) is not archived. WHO and CDC tables do not list Puerto Rico separately. Later papers say infections were first detected in June",2009-07-06,2009-05-24,43
+Singapore,SGP,held_out,,,,2009-05-24,,,,,2009-05-27,2009-05-24,3
+Bahrain,BHR,held_out,,,,2009-05-25,,,,,2009-05-27,2009-05-25,2
+Czech Republic,CZE,held_out,,,,2009-05-25,,,,,2009-05-29,2009-05-25,4
+Venezuela,VEN,held_out,,,,2009-05-25,,,,,2009-06-01,2009-05-25,7
+Hungary,HUN,held_out,,,,2009-05-26,,,,,2009-06-01,2009-05-26,6
+Vietnam,VNM,held_out,,,,2009-05-26,,,,,2009-06-01,2009-05-26,6
+Bulgaria,BGR,held_out,,,,2009-05-27,,,,,2009-06-03,2009-05-27,7
+Dominican Republic,DOM,held_out,,,,2009-05-27,,,,,2009-05-29,2009-05-27,2
+Estonia,EST,held_out,,,,2009-05-27,,,,,2009-06-01,2009-05-27,5
+Uruguay,URY,held_out,,,,2009-05-27,,,,,2009-05-29,2009-05-27,2
+Slovakia,SVK,held_out,,,,2009-05-28,,,,,2009-05-29,2009-05-28,1
+Bahamas,BHS,held_out,,,,2009-05-29,,,,,2009-06-01,2009-05-29,3
+Cayman Islands,CYM,held_out,,,,2009-05-29,,,,,2009-06-08,2009-05-29,10
+Cyprus,CYP,held_out,,,,2009-05-29,,,,,2009-06-01,2009-05-29,3
+Saudi Arabia,SAU,held_out,,,,2009-05-29,,,,,2009-06-05,2009-05-29,7
+Ukraine,UKR,held_out,,,,2009-05-29,,,,,2009-06-10,2009-05-29,12
+Jamaica,JAM,held_out,,,,2009-05-31,,,,,2009-06-01,2009-05-31,1
+Egypt,EGY,held_out,,,,2009-06-01,,,,,2009-06-03,2009-06-01,2
+Luxembourg,LUX,held_out,,,,2009-06-01,,,,,2009-06-05,2009-06-01,4
+Nicaragua,NIC,held_out,,,,2009-06-01,,,,,2009-06-03,2009-06-01,2
+Bermuda,BMU,held_out,,,,2009-06-02,,,,,2009-06-17,2009-06-02,15
+Trinidad and Tobago,TTO,held_out,,,,2009-05-30,,,,,2009-06-08,2009-05-30,9
+Barbados,BRB,held_out,,,,2009-06-03,,,,,2009-06-05,2009-06-03,2
+Dominica,DMA,held_out,,,,2009-06-05,,,,,2009-06-08,2009-06-05,3
+French Polynesia,PYF,held_out,,,,2009-06-05,,,,,2009-06-17,2009-06-05,12
+Morocco,MAR,held_out,,,,2009-06-10,,,,,2009-06-15,2009-06-10,5
+Yemen,YEM,held_out,,,,2009-06-13,,,,,2009-06-17,2009-06-13,4
+Oman,OMN,held_out,,,,2009-06-13,,,,,2009-06-19,2009-06-13,6
+Qatar,QAT,held_out,,,,2009-06-13,,,,,2009-06-17,2009-06-13,4
+South Africa,ZAF,held_out,,,,2009-06-14,,,,,2009-06-19,2009-06-14,5
+Suriname,SUR,held_out,,,,2009-06-14,,,,,2009-06-19,2009-06-14,5
+Papua New Guinea,PNG,held_out,,,,2009-06-15,,,,,2009-06-19,2009-06-15,4
+Jordan,JOR,held_out,,,,2009-06-15,,,,,2009-06-17,2009-06-15,2
+Samoa,WSM,held_out,,,,2009-06-15,,,,Western Samoa in Balcan et al.,2009-06-17,2009-06-15,2
+Solomon Islands,SLB,excluded,,,,2009-06-15,,,"WHO update 59, 27 Jul 2009",No confirmed case by 18 June: first confirmed case reported to WHO between 6 and 22 July. Mid-June reports were a suspected case,,2009-06-15,
+Sri Lanka,LKA,held_out,,,,2009-06-16,,,,,2009-06-17,2009-06-16,1
+British Virgin Islands,VGB,held_out,,,,2009-06-17,,,,,2009-06-17,2009-06-17,0
+Macau,MAC,held_out,,,,2009-06-17,2009-06-18,confirmation,"Macao Government Information Bureau, 18 Jun 2009; China Daily, 19 Jun 2009",Balcan et al. date is the air arrival of the first case (a visitor from the Philippines),,2009-06-17,
+Netherlands Antilles,ANT,held_out,,,,2009-06-17,,,,ISO code retired in 2010. WHO says the first Curacao cases were cruise ship crew who stayed on board,2009-06-19,2009-06-17,2
+Bangladesh,BGD,held_out,,,,2009-06-18,,,,,2009-06-22,2009-06-18,4
+Laos,LAO,held_out,,,,2009-06-18,,,,,2009-06-19,2009-06-18,1
