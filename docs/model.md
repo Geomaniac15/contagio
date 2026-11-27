@@ -27,6 +27,7 @@ Stochastic, one person per cell on a square grid.
 ```bash
 uv run python src/contagio/__init__.py   # heatmap animation
 uv run python -m contagio.compare        # SIR vs grid: summary, data/comparison.csv, figures/comparison.png
+uv run python -m contagio.sweep          # many seeds per beta: data/sweep.csv (100 runs per setting)
 ```
 
 `data/comparison.csv` is overwritten on each run. The grid columns come from one random run. A copy generated before independent-link transmission and `dt` were added does not match the current model.
@@ -69,7 +70,7 @@ beta = 0.7, no jumps, day 300, 10 runs each:
 
 The differences are small next to run-to-run variation. This was checked at one beta only.
 
-The sweep and time-step script is not part of the repository.
+`python -m contagio.sweep 10` repeats the settings of the beta sweep. It reports the median, range, share of runs reaching at least 10% of the population (`chance_large`) and runs still active at day 600. The time-step script is not part of the repository.
 
 ## Limitations
 
@@ -77,12 +78,12 @@ The sweep and time-step script is not part of the repository.
 - **Contacts:** everyone has the same 4 neighbours (fewer at edges) plus uniformly random jumps. No households, workplaces, age groups or variation between people.
 - **Disease course:** no latent (exposed) stage, and infectious periods are exponentially distributed. No waning immunity, deaths, births or interventions.
 - **SIR time step:** 1-day Euler steps. At the default settings this puts the peak about 4% high and 3 days late compared with dt = 0.01.
-- **Sample size:** 10 runs per setting, with no estimate of the probability of a large outbreak.
+- **Sample size:** the tables above use 10 runs per setting, too few to estimate the probability of a large outbreak.
 - **Grid size:** only 201 x 201 was swept, so edge and size effects are unmeasured.
 
 ## Next steps
 
-1. Run many seeds and report medians, ranges and the chance of a large outbreak.
+1. Run the many-seed sweep and update the results above.
 2. Choose one disease and setting.
 3. Add an exposed stage (SEIR) and realistic infectious periods.
 4. Improve the contact structure.
