@@ -3,6 +3,7 @@ import random
 import numpy as np
 
 from contagio import simulate_spread
+from contagio.compare import count_cells
 
 
 def test_spread_at_most_doubles_and_moves_to_neighbours():
@@ -39,3 +40,11 @@ def test_jumps_reach_beyond_neighbours():
     starts = np.argwhere(grid == 0)
     # without jumps nothing can be more than 30 steps from a start after 30 days
     assert any(np.abs(starts - cell).sum(axis=1).min() > 30 for cell in np.argwhere(grid > 0))
+
+
+def test_count_cells_adds_up():
+    nan = np.nan
+    grid = np.array([[0, 1], [2, nan]])
+    recovered = np.array([[1, nan], [nan, nan]])
+    counts = count_cells(grid, recovered, 2)
+    assert [(r['susceptible'], r['infected'], r['recovered']) for r in counts] == [(2, 1, 1), (1, 2, 1)]
