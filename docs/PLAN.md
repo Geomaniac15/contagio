@@ -12,7 +12,7 @@ Main question: how much of the 2009 arrival order does air travel explain on its
 
 ## Relation to Balcan et al.
 
-[Balcan et al. (2009)](https://doi.org/10.1186/1741-7015-7-45) did close to this: GLEaM fitted to the arrival dates of 12 countries seeded by Mexico, giving R0 = 1.75. The first part of this project reproduces that, so there is a known answer to check against.
+[Balcan et al. (2009)](https://doi.org/10.1186/1741-7015-7-45) did close to this: GLEaM fitted to the arrival dates of 12 countries seeded by Mexico, giving R0 = 1.75. The first part of this project approximates that with a simpler country-level model, so there is a published answer to compare against.
 
 Two extensions go beyond it:
 
@@ -29,7 +29,7 @@ Seeding everything in Mexico is a simplification.
 
 Consequences:
 
-1. **Two candidate seedings.** Mexico only, started early enough for the model to infect the US itself, or Mexico and the US both seeded. Compare which fits better.
+1. **Two candidate seedings.** Mexico only, started early enough for the model to infect the US itself, or Mexico and the US both seeded. Compare which fits the fitting countries better.
 2. **Mexico and the US excluded from scoring.** Their first-case dates are discovery dates, not arrival dates. Only the countries after them are scored.
 3. **Start date inferred, not fixed.** The human outbreak goes back to at least early March, and the swine origin further.
 
@@ -41,7 +41,7 @@ Consequences:
 | Flight network | [OpenFlights](https://openflights.org/data) (`airports.dat`, `routes.dat`, [GitHub](https://github.com/jpatokal/openflights/tree/master/data)) | 67,663 routes, 3,321 airports, 548 airlines | Routes only, no passenger numbers. Last updated June 2014 |
 | Populations | World Bank, 2009 | One population per country | Only needed at country level |
 
-Ground truth goes in a table of country, date and source, starting with the 12 countries used by Balcan et al. Dates that look like reporting artefacts get flagged.
+Ground truth goes in a table of country, date, source and set (fitting or held out). The fitting set is the 12 countries used by Balcan et al. (to check: whether these include the US, which is excluded here). The held-out set is countries that confirmed a first case after them. Dates that look like reporting artefacts get flagged.
 
 OpenFlights gives routes but not passenger numbers, so routes need weights. Options:
 
@@ -57,12 +57,14 @@ Check on the network: Khan et al. report 2.35 million passengers from Mexico to 
 - **Within a patch:** SEIR, frequency-dependent mixing. Stochastic while case numbers are small.
 - **Travel:** stochastic. Early on the question is whether any infected person boards a route on a given day, so fractional travellers are meaningless.
 - **Fixed parameters:** latent and infectious periods from the literature. [Fraser et al. (2009)](https://doi.org/10.1126/science.1176062) found transmissibility substantially higher than seasonal flu. Balcan et al. estimated R0 = 1.75.
-- **Fitted parameters:** start date and number initially infected (see Origin and seeding). Fraser et al. estimated about 23,000 infections in Mexico by late April, which bounds the seeding.
-- **Detection:** a delay between first infected arrival and first confirmed case. Without it predicted dates will be early.
+- **Fitted parameters:** R0, start date and number initially infected (see Origin and seeding). Fraser et al. estimated about 23,000 infections in Mexico by late April, which bounds the seeding.
+- **Seasonality:** latitude-dependent transmission, added before fitting because Balcan et al. included it.
+- **Fitting target:** first-case days in the fitting countries, not their ranks. Ranks carry little information about timing.
+- **Detection:** a delay between first infected arrival and first confirmed case. Without it predicted dates will be early. A constant delay and the start date both shift all arrival days, so they are hard to separate: fix one or give it an informative prior.
 
 ## Evaluation
 
-Scored on arrival order, not exact dates, since reporting noise affects dates more than order.
+Scored on arrival order, not exact dates, since reporting noise affects dates more than order. Only held-out countries are scored, so the fitted model gets no advantage over the baselines from having seen their dates.
 
 - **Metric:** rank correlation (Spearman or Kendall) between observed order and the median predicted arrival day from an ensemble of runs, with the spread reported.
 - **Baselines**, weakest to strongest:
@@ -76,18 +78,18 @@ Not beating effective distance would still be a result.
 ## Milestones
 
 - [ ] 1. **Ground truth.** Country, first confirmed case date, source.
-    - Done: at least the 12 Balcan et al. countries, each sourced.
+    - Done: the 12 Balcan et al. countries plus a held-out set of later arrivals, each sourced.
 - [ ] 2. **Flight network.** OpenFlights loaded, airports grouped by country, one weighting applied.
     - Done: top destinations from Mexico roughly match Khan et al.
 - [ ] 3. **Single-patch SEIR.**
     - Done: final size matches z = 1 - exp(-R0 z), early growth rate matches theory.
 - [ ] 4. **Stochastic patches and travel.**
-    - Done: with one seed, the share of early die-outs is close to 1 - 1/R0.
+    - Done: starting from one infectious case, with exponential infectious periods, the share of runs that die out early (across all patches) is close to 1/R0.
 - [ ] 5. **Scoring.** Ensembles, rank correlation, three baselines.
-    - Done: scores for the model and each baseline on the same countries.
-- [ ] 6. **Fit the seeding.** Start date, initial infections, Mexico-only vs Mexico plus US.
-    - Done: results comparable with Balcan et al. and Fraser et al.
-- [ ] 7. **Experiments.** Travel restrictions, seasonality.
+    - Done: scores for the unfitted model and each baseline on the same held-out countries.
+- [ ] 6. **Seasonality and fitting.** Add seasonal forcing, then fit R0, start date and initial infections, Mexico-only vs Mexico plus US.
+    - Done: fitted values compared with Balcan et al. and Fraser et al., and held-out scores reported.
+- [ ] 7. **Experiments.** Travel restrictions, effect of seasonality.
 - [ ] 8. **Simulation-based inference.**
     - Done: known parameters recovered from synthetic data, then a posterior for 2009 compared with R0 = 1.75.
 - [ ] 9. **Flight data quality.**
@@ -96,14 +98,14 @@ Not beating effective distance would still be a result.
 ## Experiments
 
 - **Travel restrictions.** Restrictions and advisories contributed to a drop of about 40% in air traffic to and from Mexico, without containing the virus ([Bajardi et al., 2011](https://doi.org/10.1371/journal.pone.0016591)). Runs with no cut, the 40% cut and harsher cuts, measuring the delay per country.
-- **Seasonality.** The southern hemisphere was going into winter, and Balcan et al. included seasonal forcing. A latitude-dependent transmission term, checked against Australia, Argentina and Chile.
+- **Seasonality.** The southern hemisphere was going into winter. Compare runs with and without the latitude-dependent term, looking at Australia, Argentina and Chile.
 
 ## Extension 1: simulation-based inference
 
 The simulator is stochastic and its output is an arrival order, so it has no closed-form likelihood. Simulation-based inference (SBI) trains a neural network on simulator runs drawn from a prior, mapping simulated data to a posterior over parameters.
 
 - **Parameters:** R0, start date, initial infections, detection delay.
-- **Observation:** a summary of the arrival data, e.g. first-case day or rank per country. Choosing it is the main design decision.
+- **Observation:** a summary of first-case days in the fitting countries. Ranks alone cannot identify timing. Choosing the summary is the main design decision.
 - **Tool:** [`sbi`](https://github.com/sbi-dev/sbi) (PyTorch). Simulator wrapper and summary statistics written here.
 - **Validation first:** simulate with known parameters, run inference, check the true values fall inside the posterior.
 - **Output:** the full posterior, including correlations such as R0 against start date, not only a point estimate.
@@ -124,7 +126,7 @@ Score plotted against network quality. A flat curve means free data is enough fo
 
 - **Flight data:** OpenFlights routes are from 2014, not 2009, and have no passenger numbers.
 - **Ground truth:** confirmation dates, which depend on each country's testing.
-- **Patches:** whole countries, so spread within a country is ignored.
+- **Patches:** whole countries, so spread within a country is ignored. The comparison with Balcan et al. is therefore approximate.
 - **Seeding:** the true start and early spread in Mexico and the US are uncertain.
 
 ## Sources
