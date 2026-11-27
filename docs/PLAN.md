@@ -12,7 +12,19 @@ Main question: how much of the 2009 arrival order does air travel explain on its
 
 ## Relation to Balcan et al.
 
-[Balcan et al. (2009)](https://doi.org/10.1186/1741-7015-7-45) did close to this: GLEaM fitted to the arrival dates of 12 countries seeded by Mexico, giving R0 = 1.75. The first part of this project approximates that with a simpler country-level model, so there is a published answer to compare against.
+[Balcan et al. (2009)](https://doi.org/10.1186/1741-7015-7-45) did close to this: GLEaM fitted to the arrival dates of 12 countries seeded by Mexico, giving R0 = 1.75 (95% CI 1.64 to 1.88) and a generation time of 3.6 days. Their dates and sources are in Additional file 1, Tables 5 and 6.
+
+Their setup, for comparison:
+
+- **Start:** fixed at 18 February 2009 near La Gloria. Starting a week earlier lowered R0 to 1.65; a week later raised it to 1.89.
+- **Disease:** latent period 1.1 days (assumed), infectious period 2.5 days (fitted). 33% of cases asymptomatic, at half the infectiousness. Half of symptomatic people stop travelling.
+- **Mexico:** R set to 0.9 from 24 April to 10 May for control measures (0.5 to 1.2 tested, R0 barely changed), plus US-Mexico border commuting.
+- **Travel:** each day, each person travels from j to l with probability seats(j, l) / population(j), drawn as a multinomial. Connecting flights up to two legs.
+- **Arrival time:** the first symptomatic case arriving in, or falling ill in, a country. Asymptomatic cases do not count. The 12 countries were those seeded by Mexico both in reality and in at least 90% of simulated runs.
+- **Detection:** assumed prompt. Moving all arrival dates 7 days earlier raised R0 to 1.87.
+- **Seasonality:** no effect on the 12-country R0 fit, since those countries were seeded from tropical Mexico. Its strength was fitted separately on 93 countries infected by 18 June.
+
+The first part of this project approximates that with a simpler country-level model, so there is a published answer to compare against.
 
 Two extensions go beyond it:
 
@@ -30,18 +42,18 @@ Seeding everything in Mexico is a simplification.
 Consequences:
 
 1. **Two candidate seedings.** Mexico only, started early enough for the model to infect the US itself, or Mexico and the US both seeded. Compare which fits the fitting countries better.
-2. **Mexico and the US excluded from scoring.** Their first-case dates are discovery dates, not arrival dates. Only the countries after them are scored.
-3. **Start date inferred, not fixed.** The human outbreak goes back to at least early March, and the swine origin further.
+2. **Mexico and the US excluded from scoring.** Their first-case dates are discovery dates, not arrival dates. Balcan et al. did include the US among their 12 countries (symptom onset 28 March), so a 12-country fit is also run for direct comparison.
+3. **Start date fixed at first.** 18 February, as Balcan et al. used. The human outbreak goes back to at least early March and the swine origin further, so fitting the start date is an extension.
 
 ## Data
 
 | Dataset | Source | Contents | Caveat |
 |---|---|---|---|
-| First confirmed case per country | [Wikipedia timeline](https://en.wikipedia.org/wiki/2009_swine_flu_pandemic_timeline), checked against WHO regional reports, e.g. [WPRO](https://ojs.wpro.who.int/ojs/index.php/wpsar/article/view/108/8) | Date each country announced its first confirmed case | Confirmation date, not arrival. Weak surveillance delays it |
+| First case per country | Balcan et al. Additional file 1: Table 5 (12 countries) and Table 6 (93 countries by 18 June). Checked against the [Wikipedia timeline](https://en.wikipedia.org/wiki/2009_swine_flu_pandemic_timeline) and WHO regional reports, e.g. [WPRO](https://ojs.wpro.who.int/ojs/index.php/wpsar/article/view/108/8) | Symptom onset where known, else flight arrival, else confirmation date | Mixed date types. Confirmation can lag onset by weeks (Cuba: arrival 25 April, confirmed 13 May). Table 6 is headed "Confirmation" but the text says it uses onset where known, and some dates look early (Austria 17 April, Italy 23 April, Panama 24 April) |
 | Flight network | [OpenFlights](https://openflights.org/data) (`airports.dat`, `routes.dat`, [GitHub](https://github.com/jpatokal/openflights/tree/master/data)) | 67,663 routes, 3,321 airports, 548 airlines | Routes only, no passenger numbers. Last updated June 2014 |
 | Populations | World Bank, 2009 | One population per country | Only needed at country level |
 
-Ground truth goes in a table of country, date, source and set (fitting or held out). The fitting set is the 12 countries used by Balcan et al. (to check: whether these include the US, which is excluded here). The held-out set is countries that confirmed a first case after them. Dates that look like reporting artefacts get flagged.
+Ground truth goes in a table of country, date, source and set (fitting or held out). The fitting set is Balcan et al.'s 12 countries minus the US: Canada, El Salvador, United Kingdom, Spain, Cuba, Costa Rica, Netherlands, Germany, France, Guatemala, Colombia. The held-out set is the 81 countries and territories in their Table 6, which includes territories such as Hong Kong, Puerto Rico and Bermuda, so patches must cover them. Each date records its type (onset, arrival or confirmation). Dates that look like reporting artefacts get flagged.
 
 OpenFlights gives routes but not passenger numbers, so routes need weights. Options:
 
@@ -56,11 +68,12 @@ Check on the network: Khan et al. report 2.35 million passengers from Mexico to 
 - **Patches:** one per country to start. GLEaM uses 3,362 airport-centred subpopulations in 220 countries ([Balcan et al., PNAS 2009](https://doi.org/10.1073/pnas.0906910106)), which is the later upgrade.
 - **Within a patch:** SEIR, frequency-dependent mixing. Stochastic while case numbers are small.
 - **Travel:** stochastic. Early on the question is whether any infected person boards a route on a given day, so fractional travellers are meaningless.
-- **Fixed parameters:** latent and infectious periods from the literature. [Fraser et al. (2009)](https://doi.org/10.1126/science.1176062) found transmissibility substantially higher than seasonal flu. Balcan et al. estimated R0 = 1.75.
-- **Fitted parameters:** R0, start date and number initially infected (see Origin and seeding). Fraser et al. estimated about 23,000 infections in Mexico by late April, which bounds the seeding.
-- **Seasonality:** latitude-dependent transmission, added before fitting because Balcan et al. included it.
+- **Fixed parameters:** latent 1.1 and infectious 2.5 days, as Balcan et al. [Fraser et al. (2009)](https://doi.org/10.1126/science.1176062) found transmissibility substantially higher than seasonal flu.
+- **Mexico control measures:** R = 0.9 in Mexico from 24 April to 10 May.
+- **Arrival in the model:** first symptomatic case, as Balcan et al., so the model needs an asymptomatic share (33%).
+- **Fitted parameters:** R0 and number initially infected, with the start date fixed (see Origin and seeding). Fraser et al. estimated about 23,000 infections in Mexico by late April, which bounds the seeding.
 - **Fitting target:** first-case days in the fitting countries, not their ranks. Ranks carry little information about timing.
-- **Detection:** a delay between first infected arrival and first confirmed case. Without it predicted dates will be early. A constant delay and the start date both shift all arrival days, so they are hard to separate: fix one or give it an informative prior.
+- **Detection:** a delay between first infected arrival and first confirmed case. Without it predicted dates will be early. Balcan et al. assumed none; this is a departure from their setup. A constant delay and the start date both shift all arrival days, so they are hard to separate: fix one or give it an informative prior.
 
 ## Evaluation
 
@@ -71,14 +84,14 @@ Scored on arrival order, not exact dates, since reporting noise affects dates mo
     1. Great-circle distance from Mexico City
     2. Passenger weight from Mexico (roughly Khan et al.)
     3. Effective distance ([Brockmann and Helbing, 2013](https://doi.org/10.1126/science.1245200)), which predicts arrival order from the network with no simulation
-- **R0 check:** fitted value against Balcan et al.'s 1.75.
+- **R0 check:** fitted value against Balcan et al.'s 1.75 (1.64 to 1.88).
 
 Not beating effective distance would still be a result.
 
 ## Milestones
 
-- [ ] 1. **Ground truth.** Country, first confirmed case date, source.
-    - Done: the 12 Balcan et al. countries plus a held-out set of later arrivals, each sourced.
+- [ ] 1. **Ground truth.** Country, first-case date, date type, source, set.
+    - Done: Tables 5 and 6 of Balcan et al. Additional file 1 entered. Each Table 6 date checked against another source and its type recorded, since the table does not say which it is.
 - [ ] 2. **Flight network.** OpenFlights loaded, airports grouped by country, one weighting applied.
     - Done: top destinations from Mexico roughly match Khan et al.
 - [ ] 3. **Single-patch SEIR.**
@@ -87,9 +100,9 @@ Not beating effective distance would still be a result.
     - Done: starting from one infectious case, with exponential infectious periods, the share of runs that die out early (across all patches) is close to 1/R0.
 - [ ] 5. **Scoring.** Ensembles, rank correlation, three baselines.
     - Done: scores for the unfitted model and each baseline on the same held-out countries.
-- [ ] 6. **Seasonality and fitting.** Add seasonal forcing, then fit R0, start date and initial infections, Mexico-only vs Mexico plus US.
+- [ ] 6. **Fitting.** R0 and initial infections, Mexico-only vs Mexico plus US, on the 11 fitting countries and on all 12.
     - Done: fitted values compared with Balcan et al. and Fraser et al., and held-out scores reported.
-- [ ] 7. **Experiments.** Travel restrictions, effect of seasonality.
+- [ ] 7. **Experiments.** Seasonality, travel restrictions, start date.
 - [ ] 8. **Simulation-based inference.**
     - Done: known parameters recovered from synthetic data, then a posterior for 2009 compared with R0 = 1.75.
 - [ ] 9. **Flight data quality.**
@@ -98,7 +111,8 @@ Not beating effective distance would still be a result.
 ## Experiments
 
 - **Travel restrictions.** Restrictions and advisories contributed to a drop of about 40% in air traffic to and from Mexico, without containing the virus ([Bajardi et al., 2011](https://doi.org/10.1371/journal.pone.0016591)). Runs with no cut, the 40% cut and harsher cuts, measuring the delay per country.
-- **Seasonality.** The southern hemisphere was going into winter. Compare runs with and without the latitude-dependent term, looking at Australia, Argentina and Chile.
+- **Seasonality.** Balcan et al. scaled R0 by a 12-month sinusoid, opposite in each hemisphere and absent in the tropics, between 0.6-0.7 and 1.1 of its value, peaking on 15 January in the north and 15 July in the south. They chose the minimum by regressing simulated median arrival day on observed day and taking the slope closest to 1. Compare runs with and without it on the held-out countries, which are where it matters, and on Australia, Argentina and Chile.
+- **Start date.** Fit it, or shift it by a week either way, and compare with Balcan et al.'s 18 February.
 
 ## Extension 1: simulation-based inference
 
@@ -125,7 +139,7 @@ Score plotted against network quality. A flat curve means free data is enough fo
 ## Limitations (expected)
 
 - **Flight data:** OpenFlights routes are from 2014, not 2009, and have no passenger numbers.
-- **Ground truth:** confirmation dates, which depend on each country's testing.
+- **Ground truth:** a mix of onset, arrival and confirmation dates, which depend on each country's testing.
 - **Patches:** whole countries, so spread within a country is ignored. The comparison with Balcan et al. is therefore approximate.
 - **Seeding:** the true start and early spread in Mexico and the US are uncertain.
 
@@ -135,7 +149,7 @@ Score plotted against network quality. A flat curve means free data is enough fo
 |---|---|
 | [Khan et al. (2009), NEJM 361:212](https://pubmed.ncbi.nlm.nih.gov/19564630/) | Passenger flows from Mexico vs confirmed importations |
 | [Fraser et al. (2009), Science 324:1557](https://doi.org/10.1126/science.1176062) | Early transmissibility, severity, infections in Mexico by late April |
-| [Balcan et al. (2009), BMC Medicine 7:45](https://doi.org/10.1186/1741-7015-7-45) | GLEaM fitted to arrival dates of 12 countries, R0 = 1.75 |
+| [Balcan et al. (2009), BMC Medicine 7:45](https://doi.org/10.1186/1741-7015-7-45) | GLEaM fitted to arrival dates of 12 countries, R0 = 1.75. Additional file 1 ([via Europe PMC](https://europepmc.org/article/PMC/PMC2755471)) has the arrival dates |
 | [Balcan et al. (2009), PNAS 106:21484](https://doi.org/10.1073/pnas.0906910106) | GLEaM structure: airport subpopulations, air and commuting flows |
 | [Bajardi et al. (2011), PLoS ONE 6:e16591](https://doi.org/10.1371/journal.pone.0016591) | 40% traffic drop and effect of travel restrictions |
 | [Brockmann and Helbing (2013), Science 342:1337](https://doi.org/10.1126/science.1245200) | Effective distance baseline |
