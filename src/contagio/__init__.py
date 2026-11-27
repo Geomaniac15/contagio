@@ -55,28 +55,44 @@ def plot_results(results, plot_type='line'):
     plt.legend()
     plt.show()
 
-def simulate_spread(size, days, outbreaks=1, jump_chance=0.01):
-    # each cell holds the day it was infected, or NaN if still healthy
+def simulate_spread(size, days, outbreaks=1, jump_chance=0.01, dt=0.1):
+    # each cell holds the time (in days) it was infected, or NaN if still healthy
     grid = np.full((size, size), np.nan)
     # sample picks distinct cells, so two outbreaks never start in the same place
     for cell in random.sample(range(size * size), outbreaks):
         grid[divmod(cell, size)] = 0
-    # the day each cell recovered, or NaN if it has not
+    # the time each cell recovered, or NaN if it has not
     recovered = np.full((size, size), np.nan)
+    # seeded from random, so random.seed() makes a whole run repeatable
+    rng = np.random.default_rng(random.getrandbits(64))
 
-    for day in range(1, days + 1):
-        # the list is taken before the loop, so new cases wait until tomorrow to spread
-        for row, col in np.argwhere(~np.isnan(grid) & np.isnan(recovered)):
-            neighbours = [(row - 1, col), (row + 1, col), (row, col - 1), (row, col + 1)]
-            # occasionally meet one random person anywhere instead, like a traveller
-            if random.random() < jump_chance:
-                neighbours = [(random.randrange(size), random.randrange(size))]
-            healthy = [(r, c) for r, c in neighbours
-                       if 0 <= r < size and 0 <= c < size and np.isnan(grid[r, c])]
-            if healthy and random.random() < beta:
-                grid[random.choice(healthy)] = day
-            if random.random() < gamma:
-                recovered[row, col] = day
+    # rates per day become probabilities per step; beta is shared between 4 links
+    p_link = -np.expm1(-beta * (1 - jump_chance) / 4 * dt)
+    p_jump = -np.expm1(-beta * jump_chance * dt)
+    p_recover = -np.expm1(-gamma * dt)
+
+    # (source, target) slices for passing infection down, up, right and left
+    all_, head, tail = slice(None), slice(None, -1), slice(1, None)
+    links = [((head, all_), (tail, all_)), ((tail, all_), (head, all_)),
+             ((all_, head), (all_, tail)), ((all_, tail), (all_, head))]
+
+    steps = round(days / dt)
+    for step in range(1, steps + 1):
+        # taken from the previous step, so every cell updates at the same moment
+        infectious = ~np.isnan(grid) & np.isnan(recovered)
+        if not infectious.any():
+            break
+        exposed = np.zeros((size, size), dtype=bool)
+        for source, target in links:
+            sources = infectious[source]
+            exposed[target] |= sources & (rng.random(sources.shape) < p_link)
+        # long-range contacts, like a traveller meeting one random person anywhere
+        jumps = rng.binomial(infectious.sum(), p_jump)
+        exposed.flat[rng.integers(size * size, size=jumps)] = True
+
+        now = step * days / steps
+        grid[exposed & np.isnan(grid)] = now
+        recovered[infectious & (rng.random((size, size)) < p_recover)] = now
 
     return grid, recovered
 

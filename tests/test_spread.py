@@ -2,29 +2,29 @@ import random
 
 import numpy as np
 
+import contagio
 from contagio import simulate_spread
 from contagio.compare import count_cells
 
 
-def test_spread_at_most_doubles_and_moves_to_neighbours():
-    grid, _ = simulate_spread(11, 8, jump_chance=0)
-    counts = [np.sum(grid <= day) for day in range(9)]
-    assert counts[0] == 1
-    assert all(a <= b <= 2 * a for a, b in zip(counts, counts[1:]))
-
-    for row, col in np.argwhere(grid > 0):
-        near = grid[max(row - 1, 0):row + 2, col], grid[row, max(col - 1, 0):col + 2]
-        assert any((n < grid[row, col]).any() for n in near)
+def test_link_transmissibility_matches_theory():
+    # one case with 2 neighbours: chance it recovers first is gamma / (gamma + 2 * beta / 4) = 0.4
+    random.seed(0)
+    alone = sum(np.sum(~np.isnan(simulate_spread(2, 200, jump_chance=0)[0])) == 1 for _ in range(2000))
+    assert abs(alone / 2000 - 0.4) < 0.04
 
 
 def test_outbreaks_start_in_distinct_cells():
     assert np.sum(simulate_spread(11, 0, outbreaks=5)[0] == 0) == 5
 
 
-def test_recovery_happens_after_infection_and_stops_spreading():
+def test_spread_comes_from_an_infectious_neighbour(monkeypatch):
+    random.seed(0)
+    monkeypatch.setattr(contagio, 'beta', 2)  # high enough that there is plenty of spread to check
     grid, recovered = simulate_spread(11, 60, jump_chance=0)
+    assert np.sum(grid > 0) > 20
     done = ~np.isnan(recovered)
-    # a recovered cell was infected first (a new case can only recover from the next day)
+    # a new case can only recover from the next step
     assert (recovered[done] > grid[done]).all()
 
     for row, col in np.argwhere(grid > 0):
