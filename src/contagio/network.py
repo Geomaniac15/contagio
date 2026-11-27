@@ -15,11 +15,16 @@ def country_iso2():
     names = {r[0]: r[1] for r in csv.reader(open('data/raw/openflights/countries.dat', encoding='utf-8'))}
     return {**names, **FIXES}
 
+# airports used by routes but missing from airports.dat; the rest (about 140, under 1% of routes) are dropped
+MISSING_AIRPORTS = {'INC': 'CHN', 'NTG': 'CHN', 'MRA': 'LBY', 'MLH': 'FRA', 'FSZ': 'JPN'}
+
+
 def airport_country(iso2_to_iso3):
     iso2 = country_iso2()
-    return {r[4]: iso2_to_iso3.get(iso2.get(r[3]))  # IATA code -> ISO3
-            for r in csv.reader(open('data/raw/openflights/airports.dat', encoding='utf-8'))
-            if r[4] != '\\N'}
+    airports = {r[4]: iso2_to_iso3.get(iso2.get(r[3]))  # IATA code -> ISO3
+                for r in csv.reader(open('data/raw/openflights/airports.dat', encoding='utf-8'))
+                if r[4] != '\\N'}
+    return {**airports, **MISSING_AIRPORTS}
 
 def iso2_to_iso3():
     if not WB_CACHE.exists():
@@ -27,15 +32,18 @@ def iso2_to_iso3():
         subprocess.run(['curl', '-sSfL', '-o', str(WB_CACHE), worldbank_api], check=True)
     _, countries = json.loads(WB_CACHE.read_text())
     codes = {c['iso2Code']: c['id'] for c in countries}
-    # not in World Bank data: dissolved in 2010, and Taiwan
-    return {**codes, 'AN': 'ANT', 'TW': 'TWN'}
+    # not in World Bank data: Netherlands Antilles (dissolved 2010), Taiwan, Jersey, Guernsey,
+    # Guadeloupe, Martinique, Reunion, Mayotte (French overseas), Cook Islands
+    return {**codes, 'AN': 'ANT', 'TW': 'TWN', 'JE': 'JEY', 'GG': 'GGY',
+            'GP': 'GLP', 'MQ': 'MTQ', 'RE': 'REU', 'YT': 'MYT', 'CK': 'COK'}
 
 if __name__ == '__main__':
     import collections
     airports = airport_country(iso2_to_iso3())
     routes = list(csv.reader(open('data/raw/openflights/routes.dat', encoding='utf-8')))
-    unmatched = collections.Counter(r[2] for r in routes if airports.get(r[2]) is None)
-    print('routes from airports with no ISO3:', sum(unmatched.values()), unmatched.most_common(10))
+    dropped = [r for r in routes if airports.get(r[2]) is None or airports.get(r[4]) is None]
+    unmatched = collections.Counter(x for r in dropped for x in (r[2], r[4]) if airports.get(x) is None)
+    print(f'routes dropped: {len(dropped)} of {len(routes)}; worst airports:', unmatched.most_common(10))
 
     found = set(airports.values())
     truth = [r['iso3'] for r in csv.DictReader(open('data/ground_truth.csv'))]
