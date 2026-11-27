@@ -68,7 +68,7 @@ def simulate_spread(size, days, outbreaks=1):
             neighbours = [(row - 1, col), (row + 1, col), (row, col - 1), (row, col + 1)]
             healthy = [(r, c) for r, c in neighbours
                        if 0 <= r < size and 0 <= c < size and np.isnan(grid[r, c])]
-            if healthy:
+            if healthy and random.random() < beta:
                 grid[random.choice(healthy)] = day
 
     return grid
@@ -83,7 +83,7 @@ def plot_heatmap(grid, days):
         # hide cells that are not infected yet on this day
         image.set_data(np.where(grid <= day, grid, np.nan))
         plt.title(f'Day {day}')
-        plt.pause(0.075)
+        plt.pause(0.05)
 
     plt.show()
 
@@ -99,7 +99,7 @@ def main():
 
     grid_size = 201  # population is grid_size * grid_size
     outbreaks = 5
-    spread_days = 100
+    spread_days = 365
     plot_heatmap(simulate_spread(grid_size, spread_days, outbreaks), spread_days)
 
 if __name__ == '__main__':
