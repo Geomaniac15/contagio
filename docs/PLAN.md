@@ -1,0 +1,147 @@
+# Plan: H1N1 2009 by air
+
+Next step 2 in [model.md](model.md) was to choose one disease and setting. This is that choice: the 2009 H1N1 pandemic, spreading between countries by air.
+
+## Aim
+
+Seed H1N1 in Mexico in spring 2009, spread it through the airline network, and predict the order in which countries confirmed their first case. Compare with what happened.
+
+Main question: how much of the 2009 arrival order does air travel explain on its own?
+
+[Khan et al. (2009)](https://pubmed.ncbi.nlm.nih.gov/19564630/) found that 16 of the 20 countries receiving the most passengers from Mexico had travel-linked cases by 25 May 2009. That is a correlation. The aim here is to get the same pattern out of a model.
+
+## Relation to Balcan et al.
+
+[Balcan et al. (2009)](https://doi.org/10.1186/1741-7015-7-45) did close to this: GLEaM fitted to the arrival dates of 12 countries seeded by Mexico, giving R0 = 1.75. The first part of this project reproduces that, so there is a known answer to check against.
+
+Two extensions go beyond it:
+
+- **Inference:** neural simulation-based inference instead of Monte Carlo maximum likelihood (milestone 8).
+- **Data quality:** whether free, crude flight data predicts as well as real passenger numbers (milestone 9).
+
+## Origin and seeding
+
+Seeding everything in Mexico is a simplification.
+
+- The first human outbreak was in Mexico in early 2009 ([Mena et al., 2016](https://doi.org/10.7554/eLife.16777)). In La Gloria, Veracruz, 616 of 2,155 people fell ill between 5 March and 10 April ([CDC MMWR, June 2009](https://www.cdc.gov/mmwr/preview/mmwrhtml/mm5821a2.htm)).
+- The swine virus behind it evolved in central Mexico (Mena et al., 2016).
+- The virus was first identified in two children in southern California, reported on 21 April 2009. None of the early US cases had been to Mexico in the week before falling ill ([CDC MMWR, April 2009](https://www.cdc.gov/mmwr/preview/mmwrhtml/mm5816a7.htm)). The US already had local spread by early April.
+
+Consequences:
+
+1. **Two candidate seedings.** Mexico only, started early enough for the model to infect the US itself, or Mexico and the US both seeded. Compare which fits better.
+2. **Mexico and the US excluded from scoring.** Their first-case dates are discovery dates, not arrival dates. Only the countries after them are scored.
+3. **Start date inferred, not fixed.** The human outbreak goes back to at least early March, and the swine origin further.
+
+## Data
+
+| Dataset | Source | Contents | Caveat |
+|---|---|---|---|
+| First confirmed case per country | [Wikipedia timeline](https://en.wikipedia.org/wiki/2009_swine_flu_pandemic_timeline), checked against WHO regional reports, e.g. [WPRO](https://ojs.wpro.who.int/ojs/index.php/wpsar/article/view/108/8) | Date each country announced its first confirmed case | Confirmation date, not arrival. Weak surveillance delays it |
+| Flight network | [OpenFlights](https://openflights.org/data) (`airports.dat`, `routes.dat`, [GitHub](https://github.com/jpatokal/openflights/tree/master/data)) | 67,663 routes, 3,321 airports, 548 airlines | Routes only, no passenger numbers. Last updated June 2014 |
+| Populations | World Bank, 2009 | One population per country | Only needed at country level |
+
+Ground truth goes in a table of country, date and source, starting with the 12 countries used by Balcan et al. Dates that look like reporting artefacts get flagged.
+
+OpenFlights gives routes but not passenger numbers, so routes need weights. Options:
+
+1. Number of airlines on the route
+2. Gravity model: weight proportional to (pop_i x pop_j) / distance^k
+3. Seat capacity from aircraft type (`equipment`) x an assumed load factor
+
+Check on the network: Khan et al. report 2.35 million passengers from Mexico to 1,018 cities in 164 countries in March and April 2008. The weighted network should rank roughly the same countries highest for flights out of Mexico.
+
+## Model
+
+- **Patches:** one per country to start. GLEaM uses 3,362 airport-centred subpopulations in 220 countries ([Balcan et al., PNAS 2009](https://doi.org/10.1073/pnas.0906910106)), which is the later upgrade.
+- **Within a patch:** SEIR, frequency-dependent mixing. Stochastic while case numbers are small.
+- **Travel:** stochastic. Early on the question is whether any infected person boards a route on a given day, so fractional travellers are meaningless.
+- **Fixed parameters:** latent and infectious periods from the literature. [Fraser et al. (2009)](https://doi.org/10.1126/science.1176062) found transmissibility substantially higher than seasonal flu. Balcan et al. estimated R0 = 1.75.
+- **Fitted parameters:** start date and number initially infected (see Origin and seeding). Fraser et al. estimated about 23,000 infections in Mexico by late April, which bounds the seeding.
+- **Detection:** a delay between first infected arrival and first confirmed case. Without it predicted dates will be early.
+
+## Evaluation
+
+Scored on arrival order, not exact dates, since reporting noise affects dates more than order.
+
+- **Metric:** rank correlation (Spearman or Kendall) between observed order and the median predicted arrival day from an ensemble of runs, with the spread reported.
+- **Baselines**, weakest to strongest:
+    1. Great-circle distance from Mexico City
+    2. Passenger weight from Mexico (roughly Khan et al.)
+    3. Effective distance ([Brockmann and Helbing, 2013](https://doi.org/10.1126/science.1245200)), which predicts arrival order from the network with no simulation
+- **R0 check:** fitted value against Balcan et al.'s 1.75.
+
+Not beating effective distance would still be a result.
+
+## Milestones
+
+- [ ] 1. **Ground truth.** Country, first confirmed case date, source.
+    - Done: at least the 12 Balcan et al. countries, each sourced.
+- [ ] 2. **Flight network.** OpenFlights loaded, airports grouped by country, one weighting applied.
+    - Done: top destinations from Mexico roughly match Khan et al.
+- [ ] 3. **Single-patch SEIR.**
+    - Done: final size matches z = 1 - exp(-R0 z), early growth rate matches theory.
+- [ ] 4. **Stochastic patches and travel.**
+    - Done: with one seed, the share of early die-outs is close to 1 - 1/R0.
+- [ ] 5. **Scoring.** Ensembles, rank correlation, three baselines.
+    - Done: scores for the model and each baseline on the same countries.
+- [ ] 6. **Fit the seeding.** Start date, initial infections, Mexico-only vs Mexico plus US.
+    - Done: results comparable with Balcan et al. and Fraser et al.
+- [ ] 7. **Experiments.** Travel restrictions, seasonality.
+- [ ] 8. **Simulation-based inference.**
+    - Done: known parameters recovered from synthetic data, then a posterior for 2009 compared with R0 = 1.75.
+- [ ] 9. **Flight data quality.**
+    - Done: change in score between the crudest and best network measured.
+
+## Experiments
+
+- **Travel restrictions.** Restrictions and advisories contributed to a drop of about 40% in air traffic to and from Mexico, without containing the virus ([Bajardi et al., 2011](https://doi.org/10.1371/journal.pone.0016591)). Runs with no cut, the 40% cut and harsher cuts, measuring the delay per country.
+- **Seasonality.** The southern hemisphere was going into winter, and Balcan et al. included seasonal forcing. A latitude-dependent transmission term, checked against Australia, Argentina and Chile.
+
+## Extension 1: simulation-based inference
+
+The simulator is stochastic and its output is an arrival order, so it has no closed-form likelihood. Simulation-based inference (SBI) trains a neural network on simulator runs drawn from a prior, mapping simulated data to a posterior over parameters.
+
+- **Parameters:** R0, start date, initial infections, detection delay.
+- **Observation:** a summary of the arrival data, e.g. first-case day or rank per country. Choosing it is the main design decision.
+- **Tool:** [`sbi`](https://github.com/sbi-dev/sbi) (PyTorch). Simulator wrapper and summary statistics written here.
+- **Validation first:** simulate with known parameters, run inference, check the true values fall inside the posterior.
+- **Output:** the full posterior, including correlations such as R0 against start date, not only a point estimate.
+
+## Extension 2: does flight data quality matter?
+
+The network built at increasing quality, scoring each:
+
+1. Unweighted routes
+2. Airlines per route
+3. Gravity model
+4. Seat capacity
+5. Real passenger numbers, if any can be found for 2009 (to check: whether Khan et al. or its supplement give usable figures for flights out of Mexico)
+
+Score plotted against network quality. A flat curve means free data is enough for early warning. A steep one means passenger numbers matter most.
+
+## Limitations (expected)
+
+- **Flight data:** OpenFlights routes are from 2014, not 2009, and have no passenger numbers.
+- **Ground truth:** confirmation dates, which depend on each country's testing.
+- **Patches:** whole countries, so spread within a country is ignored.
+- **Seeding:** the true start and early spread in Mexico and the US are uncertain.
+
+## Sources
+
+| Source | Used for |
+|---|---|
+| [Khan et al. (2009), NEJM 361:212](https://pubmed.ncbi.nlm.nih.gov/19564630/) | Passenger flows from Mexico vs confirmed importations |
+| [Fraser et al. (2009), Science 324:1557](https://doi.org/10.1126/science.1176062) | Early transmissibility, severity, infections in Mexico by late April |
+| [Balcan et al. (2009), BMC Medicine 7:45](https://doi.org/10.1186/1741-7015-7-45) | GLEaM fitted to arrival dates of 12 countries, R0 = 1.75 |
+| [Balcan et al. (2009), PNAS 106:21484](https://doi.org/10.1073/pnas.0906910106) | GLEaM structure: airport subpopulations, air and commuting flows |
+| [Bajardi et al. (2011), PLoS ONE 6:e16591](https://doi.org/10.1371/journal.pone.0016591) | 40% traffic drop and effect of travel restrictions |
+| [Brockmann and Helbing (2013), Science 342:1337](https://doi.org/10.1126/science.1245200) | Effective distance baseline |
+| [Mena et al. (2016), eLife 5:e16777](https://doi.org/10.7554/eLife.16777) | Swine origin of the virus in central Mexico |
+| [CDC MMWR, 24 April 2009](https://www.cdc.gov/mmwr/preview/mmwrhtml/mm5816a7.htm) | First US cases, no travel to Mexico |
+| [CDC MMWR, 5 June 2009](https://www.cdc.gov/mmwr/preview/mmwrhtml/mm5821a2.htm) | Outbreak in Mexico, La Gloria |
+| [Cranmer, Brehmer and Louppe (2020), PNAS 117:30055](https://doi.org/10.1073/pnas.1912789117) | Review of simulation-based inference |
+| [Tejero-Cantero et al. (2020), JOSS 5:2505](https://doi.org/10.21105/joss.02505) | `sbi` package |
+| [OpenFlights](https://openflights.org/data) | Airports and routes |
+| [Wikipedia: 2009 swine flu pandemic timeline](https://en.wikipedia.org/wiki/2009_swine_flu_pandemic_timeline) | First confirmed case per country |
+| [McCallum and Partridge, WPSAR](https://ojs.wpro.who.int/ojs/index.php/wpsar/article/view/108/8) | First cases in the Western Pacific Region |
