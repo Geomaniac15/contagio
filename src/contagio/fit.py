@@ -48,25 +48,25 @@ def profile(rows):
     return r0s, [best[r] for r in r0s]
 
 
-def grid(countries, populations, travel, origins, obs, runs, days, initials=INITIALS):
+def grid(countries, populations, travel, origins, obs, runs, days, r0s=R0S, initials=INITIALS):
     """Log-likelihood at every (R0, initial) on the grid: list of dicts."""
     rows, start = [], time.time()
-    for k, (r0, initial) in enumerate([(r, i) for r in R0S for i in initials], 1):
+    for k, (r0, initial) in enumerate([(r, i) for r in r0s for i in initials], 1):
         arrivals = ensemble(countries, populations, travel, runs, days, initial, origins=origins, R0=r0)
         rows.append({'R0': r0, 'initial': initial, 'runs_took_off': len(arrivals),
                      'loglik': round(log_likelihood(arrivals, obs, countries, days), 2)})
-        print(f'\r  {k}/{len(R0S) * len(initials)} grid points, {time.time() - start:.0f}s', end='', flush=True)
+        print(f'\r  {k}/{len(r0s) * len(initials)} grid points, {time.time() - start:.0f}s', end='', flush=True)
     print()
     return rows
 
 
-def main(runs=40, days=90, fits=FITS):
+def main(runs=40, days=90, fits=FITS, r0s=R0S, initials=INITIALS, rescore=True, out='data/fit'):
     countries, populations, travel = load_network()
     all_rows, best_rows = [], []
     for name, origins, sets in fits:
         obs = observed(sets, column='balcan_date')
         print(f'{name}: {len(obs)} dates, seeded in {"+".join(origins)}')
-        rows = grid(countries, populations, travel, origins, obs, runs, days)
+        rows = grid(countries, populations, travel, origins, obs, runs, days, r0s, initials)
         best = max(rows, key=lambda r: r['loglik'])
         low, high = profile_interval(*profile(rows))
         print(f'  best R0 {best["R0"]} (approx 95%: {low} to {high}), initial {best["initial"]} per country, '
@@ -75,7 +75,19 @@ def main(runs=40, days=90, fits=FITS):
         best_rows.append({'fit': name, 'R0': best['R0'], 'R0_low': low, 'R0_high': high,
                           'initial': best['initial'], 'loglik': best['loglik']})
 
-    # score the main fit on the held-out countries, as in milestone 5 (200 runs, 150 days)
+    if rescore:
+        rescore_held_out(countries, populations, travel, best_rows)
+
+    for path, rows in ((f'{out}_grid.csv', all_rows), (f'{out}_best.csv', best_rows)):
+        with open(path, 'w', newline='') as file:
+            writer = csv.DictWriter(file, fieldnames=rows[0].keys())
+            writer.writeheader()
+            writer.writerows(rows)
+        print(f'saved {path}')
+
+
+def rescore_held_out(countries, populations, travel, best_rows):
+    """Score the main fit on the held-out countries, as in milestone 5 (200 runs, 150 days)."""
     main_fit = best_rows[0]
     arrivals = ensemble(countries, populations, travel, 200, 150, main_fit['initial'], R0=main_fit['R0'])
     rho, p, n = score(np.median(arrivals, axis=0), observed(), countries)
@@ -84,15 +96,15 @@ def main(runs=40, days=90, fits=FITS):
     for r in best_rows:
         r['held_out_rho'] = round(rho, 3) if r is main_fit else ''
 
-    for path, rows in (('data/fit_grid.csv', all_rows), ('data/fit_best.csv', best_rows)):
-        with open(path, 'w', newline='') as file:
-            writer = csv.DictWriter(file, fieldnames=rows[0].keys())
-            writer.writeheader()
-            writer.writerows(rows)
-        print(f'saved {path}')
-
 
 if __name__ == '__main__':
     import sys
     # --quick: only the main fit (Mexico, 11 countries), with more runs per grid point
-    main(runs=100, fits=FITS[:1]) if '--quick' in sys.argv else main()
+    if '--quick' in sys.argv:
+        main(runs=100, fits=FITS[:1])
+    elif '--low-r0' in sys.argv:
+        # does a low R0 fit as well given more initial cases? (the quick fit's best at R0 1.3 was its largest, 100)
+        main(runs=100, fits=FITS[:1], r0s=(1.1, 1.2, 1.3, 1.4), initials=(100, 200, 500, 1000),
+             rescore=False, out='data/fit_low_r0')
+    else:
+        main()

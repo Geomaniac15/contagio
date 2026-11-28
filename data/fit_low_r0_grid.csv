@@ -1,0 +1,17 @@
+fit,R0,initial,runs_took_off,loglik
+"Mexico, 11 countries",1.1,100,100,-64.91
+"Mexico, 11 countries",1.1,200,100,-57.33
+"Mexico, 11 countries",1.1,500,100,-52.48
+"Mexico, 11 countries",1.1,1000,100,-52.81
+"Mexico, 11 countries",1.2,100,100,-49.69
+"Mexico, 11 countries",1.2,200,100,-45.99
+"Mexico, 11 countries",1.2,500,100,-47.93
+"Mexico, 11 countries",1.2,1000,100,-56.49
+"Mexico, 11 countries",1.3,100,100,-41.16
+"Mexico, 11 countries",1.3,200,100,-46.03
+"Mexico, 11 countries",1.3,500,100,-71.53
+"Mexico, 11 countries",1.3,1000,100,-88.89
+"Mexico, 11 countries",1.4,100,100,-53.62
+"Mexico, 11 countries",1.4,200,100,-74.74
+"Mexico, 11 countries",1.4,500,100,-93.25
+"Mexico, 11 countries",1.4,1000,100,-97.19
