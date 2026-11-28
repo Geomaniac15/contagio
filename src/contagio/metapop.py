@@ -66,9 +66,6 @@ def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, in
 
 
 def world_map(days=150, initial=10, seed=1, start='2009-02-18', path='figures/world.html'):
-    """Animated world map of one run from Mexico: each country coloured by the share of its people
-    infectious that day, with the infectious count over time for the first few countries reached.
-    Writes an HTML page with a play button and a day slider; open it in a browser."""
     import datetime
     from pathlib import Path
 

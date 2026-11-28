@@ -28,13 +28,17 @@ def observed(sets=('held_out',), column='who_first_report'):
             if r['set'] in sets and r[column]}
 
 
-def ensemble(countries, populations, travel, runs=200, days=150, initial=10, origin='MEX'):
+def ensemble(countries, populations, travel, runs=200, days=150, initial=10, origin='MEX', origins=None, **model):
     """Arrival day of each country in each run that did not die out: array [run, country].
-    A country a run never reaches gets days + 1, so it ranks last in that run."""
+    A country a run never reaches gets days + 1, so it ranks last in that run.
+    origins: several starting countries, `initial` cases in each (default just `origin`).
+    model: passed on to stochastic_seir, e.g. R0. Run r always uses random seed r, so ensembles
+    with different parameters share random numbers and compare with less noise."""
+    seeds = [countries.index(c) for c in (origins or [origin])]
     arrivals = []
     for run in range(runs):
-        history, arrival = stochastic_seir(populations, days, seeds=[countries.index(origin)], initial=initial,
-                                           travel=travel, seed=run)
+        history, arrival = stochastic_seir(populations, days, seeds=seeds, initial=initial,
+                                           travel=travel, seed=run, **model)
         if len(history) == days + 1:  # stopping early means it died out everywhere
             arrivals.append(np.where(np.isnan(arrival), days + 1, arrival))
     return np.array(arrivals)
