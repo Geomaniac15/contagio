@@ -109,8 +109,13 @@ Not beating effective distance would still be a result.
         - The outbreak is visible: passengers from Mexico fell about 50% from April to May 2009 (BTS 881,645 to 437,716; Eurostat 88,968 to 47,049). Use the monthly counts for the travel-restrictions experiment.
         - `data/network_passengers.csv`, passengers per day, the network for the model: the February-April 2009 average of the official monthly counts (ANAC over BTS over Eurostat where they overlap), then the 2009 yearly counts for Costa Rica and Chile, and seats times 0.68 for every other pair. Each pair is then averaged over its two directions, as Balcan et al. assume, which also repairs one-sided gaps such as ANAC's March 2009 Mexico to Brazil (976 against 5,530 the other way). 4,651 pairs (126 official routes missing from OpenFlights). A `source` column records where each number came from. Spearman rho = 0.75 (p = 0.001).
         - Still off: Guatemala (Khan 7th, ours 14th), seat-based, and short frequent routes are the most undercounted by one flight a day. Brazil (8th, ours 13th): Brazil-Mexico traffic in early 2009 was about 40% below the 2008 period Khan used. UK (9th, ours 5th): Eurostat counts Cancun charters and passengers connecting in London. Canada stays on seats, since Mexico's regional figures are a yearly check, not a pair count.
-- [ ] 3. **Single-patch SEIR.**
+- [x] 3. **Single-patch SEIR.**
     - Done: final size matches z = 1 - exp(-R0 z), early growth rate matches theory.
+    - Status: `seir()` in `src/contagio/seir.py`, deterministic, Euler steps of dt = 0.1 days, returning S, E, I, R once per day. Balcan et al.'s values: R0 = 1.75, latent 1.1 days, infectious 2.5 days, beta = R0 / infectious. Checked in `tests/test_seir.py` with N = 1,000,000 and one initial case:
+        - Final size 0.7140 against theory 0.7127 (0.2% off), and 0.7133 at dt = 0.05, so the gap is the Euler step.
+        - Growth rate from the slope of log(I) over days 20-40: 0.1809/day at dt = 0.1 and within 1% at dt = 0.01, against theory 0.1828/day from (1 + r/sigma)(1 + r/gamma) = R0 (doubling every 3.8 days). Euler grows slightly slow, since each step multiplies by 1 + r dt rather than exp(r dt).
+        - S + E + I + R stays equal to N.
+        - Not yet included: asymptomatic cases (33% at half infectiousness in Balcan et al.) and seasonality, both for later milestones.
 - [ ] 4. **Stochastic patches and travel.**
     - Done: starting from one infectious case, with exponential infectious periods, the share of runs that die out early (across all patches) is close to 1/R0.
 - [ ] 5. **Scoring.** Ensembles, rank correlation, three baselines.
