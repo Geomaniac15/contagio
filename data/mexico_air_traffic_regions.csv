@@ -1,0 +1,41 @@
+region,service,carriers,year,passengers_thousands,page
+all international,all,Mexican,2008,7407,2
+all international,all,foreign,2008,18244,2
+all international,all,Mexican,2009,6536,2
+all international,all,foreign,2009,15723,2
+United States,by region,Mexican,2008,5379,3
+United States,by region,foreign,2008,14110,3
+United States,by region,Mexican,2009,4928,3
+United States,by region,foreign,2009,12198,3
+Canada,by region,Mexican,2008,319,4
+Canada,by region,foreign,2008,1040,4
+Canada,by region,Mexican,2009,274,4
+Canada,by region,foreign,2009,1096,4
+Europe,by region,Mexican,2008,316,5
+Europe,by region,foreign,2008,1954,5
+Europe,by region,Mexican,2009,373,5
+Europe,by region,foreign,2009,1385,5
+Latin America,by region,Mexican,2008,672,6
+Latin America,by region,foreign,2008,325,6
+Latin America,by region,Mexican,2009,610,6
+Latin America,by region,foreign,2009,278,6
+Asia,by region,Mexican,2008,52,7
+Asia,by region,foreign,2008,43,7
+Asia,by region,Mexican,2009,40,7
+Asia,by region,foreign,2009,27,7
+United States,charter,Mexican,2008,274,9
+United States,charter,foreign,2008,259,9
+United States,charter,Mexican,2009,186,9
+United States,charter,foreign,2009,83,9
+Canada,charter,Mexican,2008,75,10
+Canada,charter,foreign,2008,918,10
+Canada,charter,Mexican,2009,30,10
+Canada,charter,foreign,2009,866,10
+Europe,charter,Mexican,2008,0,11
+Europe,charter,foreign,2008,662,11
+Europe,charter,Mexican,2009,0,11
+Europe,charter,foreign,2009,491,11
+South America,charter,Mexican,2008,7,12
+South America,charter,foreign,2008,6,12
+South America,charter,Mexican,2009,1,12
+South America,charter,foreign,2009,1,12
