@@ -7,7 +7,7 @@ from contagio.metapop import load_network
 from contagio.score import ensemble, observed, score
 
 R0S = np.round(np.arange(1.3, 2.21, 0.1), 2)
-INITIALS = (1, 10, 100)
+INITIALS = (1, 2, 5, 10, 20, 50, 100)
 FITS = [  # (name, seeding countries, sets whose dates are fitted)
     ('Mexico, 11 countries', ['MEX'], ('fitting',)),
     ('Mexico, 12 countries', ['MEX'], ('fitting', 'us')),
@@ -37,28 +37,38 @@ def profile_interval(r0s, loglik, drop=1.92):
     return inside.min(), inside.max()
 
 
-def grid(countries, populations, travel, origins, obs, runs, days):
+def profile(rows):
+    """Best log-likelihood at each R0, over every number of initial cases. R0 and initial cases trade
+    off (a slower epidemic from more cases arrives at the same time), so fixing initial at its best
+    value would make the R0 range far too narrow. Returns (R0 values, best log-likelihoods)."""
+    best = {}
+    for r in rows:
+        best[r['R0']] = max(best.get(r['R0'], -np.inf), r['loglik'])
+    r0s = sorted(best)
+    return r0s, [best[r] for r in r0s]
+
+
+def grid(countries, populations, travel, origins, obs, runs, days, initials=INITIALS):
     """Log-likelihood at every (R0, initial) on the grid: list of dicts."""
     rows, start = [], time.time()
-    for k, (r0, initial) in enumerate([(r, i) for r in R0S for i in INITIALS], 1):
+    for k, (r0, initial) in enumerate([(r, i) for r in R0S for i in initials], 1):
         arrivals = ensemble(countries, populations, travel, runs, days, initial, origins=origins, R0=r0)
         rows.append({'R0': r0, 'initial': initial, 'runs_took_off': len(arrivals),
                      'loglik': round(log_likelihood(arrivals, obs, countries, days), 2)})
-        print(f'\r  {k}/{len(R0S) * len(INITIALS)} grid points, {time.time() - start:.0f}s', end='', flush=True)
+        print(f'\r  {k}/{len(R0S) * len(initials)} grid points, {time.time() - start:.0f}s', end='', flush=True)
     print()
     return rows
 
 
-def main(runs=40, days=90):
+def main(runs=40, days=90, fits=FITS):
     countries, populations, travel = load_network()
     all_rows, best_rows = [], []
-    for name, origins, sets in FITS:
+    for name, origins, sets in fits:
         obs = observed(sets, column='balcan_date')
         print(f'{name}: {len(obs)} dates, seeded in {"+".join(origins)}')
         rows = grid(countries, populations, travel, origins, obs, runs, days)
         best = max(rows, key=lambda r: r['loglik'])
-        same_initial = [r for r in rows if r['initial'] == best['initial']]
-        low, high = profile_interval([r['R0'] for r in same_initial], [r['loglik'] for r in same_initial])
+        low, high = profile_interval(*profile(rows))
         print(f'  best R0 {best["R0"]} (approx 95%: {low} to {high}), initial {best["initial"]} per country, '
               f'log-likelihood {best["loglik"]}')
         all_rows += [{'fit': name, **r} for r in rows]
@@ -83,4 +93,6 @@ def main(runs=40, days=90):
 
 
 if __name__ == '__main__':
-    main()
+    import sys
+    # --quick: only the main fit (Mexico, 11 countries), with more runs per grid point
+    main(runs=100, fits=FITS[:1]) if '--quick' in sys.argv else main()
