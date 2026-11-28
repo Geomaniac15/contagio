@@ -116,8 +116,16 @@ Not beating effective distance would still be a result.
         - Growth rate from the slope of log(I) over days 20-40: 0.1809/day at dt = 0.1 and within 1% at dt = 0.01, against theory 0.1828/day from (1 + r/sigma)(1 + r/gamma) = R0 (doubling every 3.8 days). Euler grows slightly slow, since each step multiplies by 1 + r dt rather than exp(r dt).
         - S + E + I + R stays equal to N.
         - Not yet included: asymptomatic cases (33% at half infectiousness in Balcan et al.) and seasonality, both for later milestones.
-- [ ] 4. **Stochastic patches and travel.**
+- [x] 4. **Stochastic patches and travel.**
     - Done: starting from one infectious case, with exponential infectious periods, the share of runs that die out early (across all patches) is close to 1/R0.
+    - Status: `stochastic_seir()` in `src/contagio/metapop.py`, one patch per country, whole people, binomial steps of dt = 0.1 days. `load_network()` gives the 218 countries of `data/network_passengers.csv`, their 2009 populations and a travel matrix of passengers per day:
+        - Populations: World Bank 2009 (`network.populations()`), plus `data/populations_manual.csv` for the 9 countries it lacks (Taiwan, Netherlands Antilles, Reunion, Guadeloupe, Martinique, Mayotte, Jersey, Guernsey, Cook Islands), each with its source; Mayotte and the Cook Islands are interpolated between censuses.
+        - Stage lengths: the chance per step of leaving E or I is dt / period, not 1 - exp(-dt / period). The latter makes the infectious period 2.55 days on average instead of 2.5, raising R0 by about 2% (final size 0.727 instead of 0.714).
+        - Travel: each step, a person in country i flies to j with probability travel[i, j] / population[i] * dt, drawn as a multinomial over destinations. Only E and I move: with a symmetric network, susceptible and recovered travellers cancel out on average, so populations stay fixed. 72 country pairs carry traffic one way only (10,289 of 3.0 million passengers/day), so infection flow is slightly lopsided there.
+        - Arrival day per country: the first day anyone there is exposed or infectious, recorded inside the loop.
+        - Extinction check: from one infectious case in a patch of 10,000, a run counts as dying out if fewer than 100 people are ever infected within 60 days. 3,000 runs give 0.578 against 1/R0 = 0.571 (standard error 0.009); halving dt barely changes it. A 30-day window biases it high (0.599), since slow starters have not reached 100 yet. `tests/test_metapop.py` runs 1,000 (0.542, within ±0.05).
+        - One 150-day run on all 218 countries takes under a second. Started from 100 cases in Mexico, the US is reached on day 6, then Canada, Spain, China and the UK by day 22, and every country by day 120. From 10 cases on 18 February (the map's run), the US peaks at about 20 million infectious at once in early June: far too large for 2009, since seasonality and the drop in R in Mexico are not in yet.
+        - `python -m contagio.metapop` writes `figures/world.html`, an animated world map of one run (share infectious per country by day, with curves for the first countries reached).
 - [ ] 5. **Scoring.** Ensembles, rank correlation, three baselines.
     - Done: scores for the unfitted model and each baseline on the same held-out countries.
 - [ ] 6. **Fitting.** R0 and initial infections, Mexico-only vs Mexico plus US, on the 11 fitting countries and on all 12.
