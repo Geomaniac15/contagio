@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from contagio.fit import log_likelihood, profile_interval
+from contagio.fit import log_likelihood, profile, profile_interval
 from contagio.score import ensemble
 
 
@@ -37,3 +37,13 @@ def test_ensemble_seeds_every_origin():
     arrivals = ensemble(countries, populations, np.zeros((3, 3)), runs=5, days=10, initial=20,
                         origins=['AAA', 'CCC'])
     assert (arrivals[:, 0] == 0).all() and (arrivals[:, 2] == 0).all() and (arrivals[:, 1] == 11).all()
+
+
+def test_profile_takes_the_best_initial_at_each_R0():
+    rows = [{'R0': 1.3, 'initial': 100, 'loglik': -40.5}, {'R0': 1.3, 'initial': 10, 'loglik': -58.8},
+            {'R0': 1.5, 'initial': 10, 'loglik': -39.0}, {'R0': 1.5, 'initial': 100, 'loglik': -88.4},
+            {'R0': 1.7, 'initial': 1, 'loglik': -40.4}, {'R0': 1.7, 'initial': 10, 'loglik': -79.0},
+            {'R0': 1.9, 'initial': 1, 'loglik': -80.9}]
+    r0s, loglik = profile(rows)
+    assert r0s == [1.3, 1.5, 1.7, 1.9] and loglik == [-40.5, -39.0, -40.4, -80.9]
+    assert profile_interval(r0s, loglik) == (1.3, 1.7)  # the trade-off from the first fit

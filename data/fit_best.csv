@@ -1,0 +1,5 @@
+fit,R0,R0_low,R0_high,initial,loglik,held_out_rho
+"Mexico, 11 countries",1.5,1.5,1.5,10,-39.0,0.615
+"Mexico, 12 countries",1.5,1.5,1.5,10,-42.65,
+"Mexico and US, 11 countries",1.5,1.5,1.6,1,-40.67,
+"Mexico and US, 12 countries",1.5,1.5,1.6,1,-49.78,
