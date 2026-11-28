@@ -4,7 +4,7 @@ Observed order is each country's first appearance in WHO's daily H1N1 updates (d
 one date type for every country. Only held-out countries are scored (docs/PLAN.md, Evaluation).
 The model's arrival day is the first day anyone in the country is exposed or infectious; a constant
 detection delay would shift every country equally, so it does not change rank correlation.
-Writes data/scores.csv. Run from the project folder.
+Writes data/scores.csv. 
 """
 import csv
 import datetime
@@ -82,6 +82,25 @@ def score(predicted, obs, countries):
     return rho, p, len(common)
 
 
+def bootstrap_difference(a, b, obs, countries, n=1000, seed=0):
+    """Is prediction a's rho really above b's, or luck in which countries were scored?
+    Resamples the scored countries with replacement n times, scoring a and b on the same resample.
+    Returns (rho_a - rho_b, 2.5th and 97.5th percentiles of the resampled differences,
+    share of resamples where a scores higher)."""
+    index = {c: i for i, c in enumerate(countries)}
+    common = [c for c in obs if c in index]
+    a = np.array([a[index[c]] for c in common])
+    b = np.array([b[index[c]] for c in common])
+    o = np.array([obs[c] for c in common])
+    rng = np.random.default_rng(seed)
+    diffs = []
+    for _ in range(n):
+        pick = rng.integers(len(common), size=len(common))
+        diffs.append(spearmanr(a[pick], o[pick])[0] - spearmanr(b[pick], o[pick])[0])
+    low, high = np.percentile(diffs, [2.5, 97.5])
+    return spearmanr(a, o)[0] - spearmanr(b, o)[0], low, high, np.mean(np.array(diffs) > 0)
+
+
 def main(runs=200, days=150, initial=10):
     countries, populations, travel = load_network()
     mex = countries.index('MEX')
@@ -113,7 +132,18 @@ def main(runs=200, days=150, initial=10):
         spread = f'  (single runs: 5-95% {low:.2f} to {high:.2f})' if name.startswith('model') else ''
         print(f'{name:28}{rho:>7.2f}{p:>10.1e}{n:>5}{spread}')
         rows.append({'prediction': name, 'rho': round(rho, 3), 'p': f'{p:.2e}', 'n': n,
-                     'run_rho_5': round(low, 3) if spread else '', 'run_rho_95': round(high, 3) if spread else ''})
+                     'run_rho_5': round(low, 3) if spread else '', 'run_rho_95': round(high, 3) if spread else '',
+                     'model_minus': '', 'model_minus_2_5': '', 'model_minus_97_5': ''})
+    model = predictions['model (median of runs)']
+    print(f'\nmodel minus each baseline, with a 95% interval from resampling the {n} countries 1,000 times:')
+    for name, predicted in predictions.items():
+        if name.startswith('model'):
+            continue
+        diff, d_low, d_high, share = bootstrap_difference(model, predicted, obs, countries)
+        print(f'  vs {name:26}{diff:+.2f}  ({d_low:+.2f} to {d_high:+.2f}), model higher in {share:.0%} of resamples')
+        next(r for r in rows if r['prediction'] == name).update(
+            model_minus=round(diff, 3), model_minus_2_5=round(d_low, 3), model_minus_97_5=round(d_high, 3))
+
     missing = [c for c in obs if c not in index]
     if missing:
         print('held-out countries not in the network, left out:', missing)

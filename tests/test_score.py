@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from contagio.score import effective_distance, great_circle_km, score
+from contagio.score import bootstrap_difference, effective_distance, great_circle_km, score
 
 
 def test_great_circle_london_to_new_york():
@@ -33,3 +33,14 @@ def test_score_uses_only_observed_countries_and_rank_order():
     assert n == 3 and rho == pytest.approx(1)
     rho, _, _ = score(predicted, {'AAA': 30, 'BBB': 20, 'CCC': 10}, countries)
     assert rho == pytest.approx(-1)
+
+
+def test_bootstrap_difference():
+    countries = [f'C{i}' for i in range(30)]
+    obs = {c: i for i, c in enumerate(countries)}
+    right = np.arange(30.0)
+    diff, low, high, share = bootstrap_difference(right, right, obs, countries, n=200)
+    assert diff == 0 and low == 0 and high == 0  # the same prediction never differs
+    noisy = right + np.random.default_rng(1).normal(0, 15, 30)
+    diff, low, high, share = bootstrap_difference(right, noisy, obs, countries, n=200)
+    assert diff > 0 and low > 0 and share > 0.95  # perfect order clearly beats a noisy one
