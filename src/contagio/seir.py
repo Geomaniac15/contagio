@@ -156,22 +156,36 @@ def neighbour_mean(x):
     return total / count
 
 
-def seir_towns(size, days, town=10_000, seeds=((6, 6), (18, 16)), initial=10, R0=1.75, latent=1.1,
-               infectious=2.5, mixing=0.05, dt=0.1):
-    S = np.full((size, size), float(town))
+def seir_towns(populations, days, seeds=((18, 5),), initial=10, R0=1.75, latent=1.1, infectious=2.5,
+               mixing=0.05, airports=(), flying=0.005, dt=0.1, seed=None):
+    """A grid of towns, each running the seir() equations with whole people and random chance.
+    populations: 2D array of people per town. A share `mixing` of everyone's contacts are with people
+    from the 4 neighbouring towns; in the `airports` towns a further share `flying` are with people
+    from all the airport towns pooled, so infection can jump across the map.
+    Returns an array [day, compartment (S, E, I, R), row, column] of people."""
+    rng = np.random.default_rng(seed)
+    S = np.array(populations, dtype=np.int64)
     E, I, R = np.zeros_like(S), np.zeros_like(S), np.zeros_like(S)
-    for seed in seeds:
-        S[seed] -= initial
-        I[seed] += initial
-    delta, gamma = 1 / latent, 1 / infectious
-    beta = R0 * gamma
+    for town in seeds:
+        S[town] -= initial
+        I[town] += initial
+    beta = R0 / infectious
+    # dt / period, not 1 - exp(-dt / period): a stage then lasts exactly period / dt steps on average
+    p_onset, p_recover = dt / latent, dt / infectious
+    air = np.zeros(S.shape, dtype=bool)
+    for town in airports:
+        air[town] = True
+    away = mixing + flying * air  # share of contacts made outside the home town
 
     steps_per_day = round(1 / dt)
     history = [np.stack([S, E, I, R])]
     for step in range(1, days * steps_per_day + 1):
-        share = I / town
-        force = beta * ((1 - mixing) * share + mixing * neighbour_mean(share))
-        new_exposed, new_infectious, new_recovered = force * S * dt, delta * E * dt, gamma * I * dt
+        share = I / populations
+        air_share = I[air].sum() / populations[air].sum() if air.any() else 0
+        force = beta * ((1 - away) * share + mixing * neighbour_mean(share) + flying * air * air_share)
+        new_exposed = rng.binomial(S, -np.expm1(-force * dt))
+        new_infectious = rng.binomial(E, p_onset)
+        new_recovered = rng.binomial(I, p_recover)
         S -= new_exposed
         E += new_exposed - new_infectious
         I += new_infectious - new_recovered
@@ -181,21 +195,25 @@ def seir_towns(size, days, town=10_000, seeds=((6, 6), (18, 16)), initial=10, R0
     return np.array(history)
 
 
-def animate_towns(size=25, days=300, town=10_000, seeds=((6, 6), (18, 16)), **kwargs):
-    """Animate seir_towns day by day and save figures/seir_towns.gif."""
+def animate_towns(size=25, days=280, airports=12, mixing=0.01, flying=0.05, seed=3, **kwargs):
     import matplotlib.pyplot as plt
     from matplotlib.animation import FuncAnimation
+    from matplotlib.lines import Line2D
 
-    history = seir_towns(size, days, town=town, seeds=seeds, **kwargs) / town  # shares of each town
-    infectious, ever = history[:, 2], history[:, 2] + history[:, 3]
-    national = infectious.mean(axis=(1, 2))
+    rng = np.random.default_rng(seed)
+    populations = np.maximum(rng.lognormal(np.log(10_000), 1, (size, size)).astype(int), 500)
+    hubs = [divmod(i, size) for i in np.argsort(populations, axis=None)[-airports:]]
+    seeds = (hubs[-1],)
+    people = seir_towns(populations, days, seeds=seeds, airports=hubs, mixing=mixing, flying=flying, seed=seed, **kwargs)
+    infectious, ever = people[:, 2] / populations, (people[:, 2] + people[:, 3]) / populations
+    national = people[:, 2].sum(axis=(1, 2)) / populations.sum()
 
-    fig, (now, total, curve) = plt.subplots(1, 3, figsize=(14, 5), width_ratios=[1, 1, 1.2], constrained_layout=True)
-    fig.suptitle(f'{size} x {size} towns of {town:,} people each. Each square is one town; '
-                 f'5% of contacts are with the 4 neighbouring towns. Circles mark the {len(seeds)} towns where it starts.')
+    fig, (now, total, curve) = plt.subplots(1, 3, figsize=(14, 5.4), width_ratios=[1, 1, 1.2], constrained_layout=True)
+    fig.suptitle(f'{size} x {size} towns, each square is one town of {populations.min():,} to {populations.max():,} people.\n'
+                 f'{mixing:.0%} of contacts are with neighbouring towns; in airport towns, {flying:.0%} are with other airport towns.')
 
     maps = []
-    for ax, data, cmap, vmax, title in [(now, infectious, 'Reds', infectious.max(), 'Share of each town infectious now'),
+    for ax, data, cmap, vmax, title in [(now, infectious, 'Reds', np.quantile(infectious.max(axis=0), 0.9), ''),
                                         (total, ever, 'Blues', 1, 'Share of each town ever infected')]:
         maps.append(ax.imshow(data[0], cmap=cmap, vmin=0, vmax=vmax, interpolation='nearest'))
         # white lines between squares so each town reads as its own patch
@@ -203,9 +221,13 @@ def animate_towns(size=25, days=300, town=10_000, seeds=((6, 6), (18, 16)), **kw
         ax.set_yticks(np.arange(-0.5, size), minor=True)
         ax.grid(which='minor', color='white', linewidth=0.6)
         ax.tick_params(which='both', length=0, labelbottom=False, labelleft=False)
-        ax.scatter([c for r, c in seeds], [r for r, c in seeds], s=120, facecolors='none', edgecolors='black', linewidths=1.5)
+        ax.scatter([c for r, c in hubs], [r for r, c in hubs], marker='^', s=60, color='black')
+        ax.scatter([c for r, c in seeds], [r for r, c in seeds], s=140, facecolors='none', edgecolors='black', linewidths=1.5)
         ax.set_title(title)
         fig.colorbar(maps[-1], ax=ax, shrink=0.7, format=lambda x, _: f'{x:.0%}')
+    total.legend(handles=[Line2D([], [], marker='^', color='black', linestyle='', label='airport town'),
+                          Line2D([], [], marker='o', markerfacecolor='none', color='black', linestyle='', label='outbreak starts (largest city)')],
+                 loc='upper center', bbox_to_anchor=(0.5, -0.01), ncol=2, frameon=False)
 
     curve.plot(national, color='#c4342d', linewidth=2)
     curve.set_xlim(0, days)

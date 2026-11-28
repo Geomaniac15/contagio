@@ -41,7 +41,8 @@ def test_grid_cells_only_move_forward_and_fizzle_below_threshold():
 
 def test_every_town_gets_the_single_patch_final_size():
     from contagio.seir import seir_towns
-    out = seir_towns(5, 400, town=N, seeds=((0, 0),), initial=1)
-    assert np.allclose(out.sum(axis=1), N)  # people are conserved in every town, every day
+    populations = np.full((5, 5), N)
+    out = seir_towns(populations, 400, seeds=((0, 0),), airports=((4, 4),), seed=1)
+    assert (out.sum(axis=1) == N).all()  # whole people are conserved in every town, every day
     final = out[-1, 3] / N
     assert np.allclose(final, seir(N, 1, 400)[-1, 3] / N, rtol=0.01)  # same final size as one patch
