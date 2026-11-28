@@ -9,7 +9,7 @@ def test_share_of_runs_dying_out_is_about_1_over_R0():
     runs, N = 1000, 10_000
     died = 0
     for run in range(runs):
-        out = stochastic_seir(np.array([N]), 60, seeds=[0], seed=run)
+        out, _ = stochastic_seir(np.array([N]), 60, seeds=[0], seed=run)
         ever = N - out[-1, 0, 0]  # everyone who left S
         died += ever < 100  # a run that survives its first generations almost never stays this small
     assert died / runs == pytest.approx(1 / 1.75, abs=0.05)  # about 3 standard errors
@@ -17,14 +17,14 @@ def test_share_of_runs_dying_out_is_about_1_over_R0():
 
 def test_only_seed_countries_start_infected_and_people_are_conserved():
     populations = np.array([1000, 2000, 3000])
-    out = stochastic_seir(populations, 30, seeds=[1], initial=5, seed=0)
+    out, _ = stochastic_seir(populations, 30, seeds=[1], initial=5, seed=0)
     assert list(out[0, 2]) == [0, 5, 0]
     assert (out.sum(axis=1) == populations).all()
 
 
 def test_a_run_that_dies_out_ends_with_no_one_exposed_or_infectious():
     for run in range(20):
-        out = stochastic_seir(np.array([10_000]), 60, seeds=[0], seed=run)
+        out, _ = stochastic_seir(np.array([10_000]), 60, seeds=[0], seed=run)
         if len(out) < 61:  # stopped early
             assert out[-1, 1:3].sum() == 0
 
@@ -38,3 +38,24 @@ def test_load_network(tmp_path):
     assert countries == ['ESP', 'MEX', 'USA']
     assert list(populations) == [46, 110, 300]
     assert travel[1, 2] == 100 and travel[1, 0] == 7 and travel[0, 1] == 0
+
+
+def test_no_travel_means_no_spread_between_countries():
+    out, arrival = stochastic_seir(np.array([10_000, 10_000]), 60, seeds=[0], initial=20,
+                                   travel=np.zeros((2, 2)), seed=0)
+    assert out[:, 1:3, 1].sum() == 0 and np.isnan(arrival[1]) and arrival[0] == 0
+
+
+def test_travel_carries_infection_abroad_and_records_arrival():
+    populations = np.array([10_000, 10_000, 10_000])
+    travel = np.array([[0, 500, 0], [500, 0, 0], [0, 0, 0]])  # 0 <-> 1 only; 2 is cut off
+    _, arrival = stochastic_seir(populations, 60, seeds=[0], initial=20, travel=travel, seed=0)
+    assert 0 < arrival[1] < 60 and np.isnan(arrival[2])
+
+
+def test_exports_match_the_travel_rate():
+    # with no infection or recovery, I in country 0 should leave at travel / population per day
+    populations, travel = np.array([10_000, 10_000]), np.array([[0, 1000], [0, 0]])
+    out, _ = stochastic_seir(populations, 1, seeds=[0], initial=1000, R0=0, infectious=1e9, travel=travel, seed=0)
+    expected = 1000 * (1 - (1 - 1000 / 10_000 * 0.1) ** 10)  # 10 steps of 1% each
+    assert out[-1, 2, 1] == pytest.approx(expected, rel=0.15)
