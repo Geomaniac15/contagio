@@ -1,0 +1,5 @@
+prediction,rho,p,n,run_rho_5,run_rho_95
+distance from Mexico City,0.025,8.29e-01,78,,
+passengers from Mexico,0.328,3.39e-03,78,,
+effective distance,0.534,4.69e-07,78,,
+model (median of runs),0.628,7.34e-10,78,0.417,0.611
