@@ -8,6 +8,7 @@ Writes data/scores.csv.
 """
 import csv
 import datetime
+from pathlib import Path
 
 import numpy as np
 from scipy.sparse.csgraph import dijkstra
@@ -148,6 +149,18 @@ def main(runs=200, days=150, initial=10):
     if missing:
         print('held-out countries not in the network, left out:', missing)
 
+    # per-country predictions, for plotting without rerunning the ensemble
+    run_low, run_high = np.percentile(arrivals, [5, 95], axis=0)
+    with open('data/arrival_predictions.csv', 'w', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerow(['iso3', 'observed_day', 'model_median_day', 'model_day_5', 'model_day_95',
+                         'distance_km', 'passengers_per_day_from_mexico', 'effective_distance'])
+        for c, day in sorted(obs.items(), key=lambda item: item[1]):
+            i = index[c]
+            writer.writerow([c, day, predictions['model (median of runs)'][i], run_low[i], run_high[i],
+                             round(distance[i]), round(travel[mex, i]), round(predictions['effective distance'][i], 3)])
+    print('saved data/arrival_predictions.csv')
+
     with open('data/scores.csv', 'w', newline='') as file:
         writer = csv.DictWriter(file, fieldnames=rows[0].keys())
         writer.writeheader()
@@ -155,5 +168,79 @@ def main(runs=200, days=150, initial=10):
     print('saved data/scores.csv')
 
 
+def plot():
+    """figures/scores.png from data/scores.csv and data/arrival_predictions.csv (no simulation)."""
+    import matplotlib.pyplot as plt
+    from scipy.stats import rankdata
+
+    scores = list(csv.DictReader(open('data/scores.csv')))
+    pred = list(csv.DictReader(open('data/arrival_predictions.csv')))
+    col = lambda name: np.array([float(r[name]) for r in pred])
+    obs, model, low, high, eff = (col('observed_day'), col('model_median_day'), col('model_day_5'),
+                                  col('model_day_95'), col('effective_distance'))
+    n = len(pred)
+    ink, muted, accent = '#333333', '#9a9a9a', '#c4342d'
+
+    fig, (bars, scatter, ranks) = plt.subplots(1, 3, figsize=(16, 5.2), width_ratios=[1, 1.2, 1.2],
+                                               constrained_layout=True)
+    fig.suptitle(f'Arrival order of H1N1 in {n} held-out countries: unfitted model against three baselines '
+                 '(observed: first appearance in WHO daily updates, 2009)')
+
+    # 1. rho for each prediction; the model gets the spread of single runs, baselines get the paired bootstrap
+    names = [r['prediction'] for r in scores]
+    rhos = [float(r['rho']) for r in scores]
+    y = np.arange(len(names))[::-1]
+    for yi, r, rho in zip(y, scores, rhos):
+        is_model = r['prediction'].startswith('model')
+        bars.plot([0, rho], [yi, yi], color=accent if is_model else muted, linewidth=3, solid_capstyle='round')
+        bars.plot(rho, yi, 'o', color=accent if is_model else muted, markersize=9)
+        label = f'{rho:.2f}'
+        if is_model:
+            bars.plot([float(r['run_rho_5']), float(r['run_rho_95'])], [yi - 0.25] * 2, color=accent, linewidth=1)
+            bars.text(float(r['run_rho_5']), yi - 0.32, 'range of single runs', fontsize=7, color=ink, va='top')
+            note = 'median of 199 runs'
+        else:
+            note = (f'model {float(r["model_minus"]):+.2f} better '
+                    f'(95%: {float(r["model_minus_2_5"]):+.2f} to {float(r["model_minus_97_5"]):+.2f})')
+        bars.text(max(rho, 0) + 0.04, yi, label, fontsize=10, color=ink, va='center', fontweight='bold')
+        bars.text(max(rho, 0) + 0.04, yi - 0.2, note, fontsize=7, color=ink, va='center')
+    bars.set_yticks(y, names)
+    bars.set_xlim(0, 1)
+    bars.set_ylim(-0.7, len(names) - 0.5)
+    bars.set_xlabel('Spearman rho with observed order')
+    bars.set_title('Score: rank correlation with observed order', fontsize=10)
+
+    # 2. model's predicted arrival day against observed day
+    scatter.vlines(obs, low, high, color=accent, alpha=0.25, linewidth=1)
+    scatter.plot(obs, model, 'o', color=accent, markersize=4)
+    for r, x, m in zip(pred, obs, model):
+        if r['iso3'] in ('CHN', 'AUS', 'IND', 'EGY', 'ZAF', 'CHL'):
+            scatter.annotate(r['iso3'], (x, m), xytext=(3, 2), textcoords='offset points', fontsize=7, color=ink)
+    scatter.set_xlabel('observed: days after 18 February 2009 (WHO first report)')
+    scatter.set_ylabel('model: median arrival day (line: 5-95% of runs)')
+    scatter.set_title('Model against observed dates', fontsize=10)
+
+    # 3. ranks: model and effective distance against observed order
+    obs_rank = rankdata(obs)
+    ranks.plot([1, n], [1, n], color=muted, linewidth=1, linestyle=':')
+    ranks.plot(obs_rank, rankdata(eff), 'o', color=muted, markersize=4, label=f'effective distance (rho {rhos[2]:.2f})')
+    ranks.plot(obs_rank, rankdata(model), 'o', color=accent, markersize=4, label=f'model (rho {rhos[3]:.2f})')
+    ranks.set_xlabel('observed order (1 = first reported)')
+    ranks.set_ylabel('predicted order')
+    ranks.set_title('Rank against rank; dotted line is perfect order', fontsize=10)
+    ranks.legend(frameon=False, fontsize=8, loc='upper left')
+
+    for ax in (bars, scatter, ranks):
+        ax.spines[['top', 'right']].set_visible(False)
+    for ax in (scatter, ranks):
+        ax.grid(color='#e6e6e6', linewidth=0.6)
+        ax.set_axisbelow(True)
+
+    Path('figures').mkdir(exist_ok=True)
+    fig.savefig('figures/scores.png', dpi=150)
+    print('saved figures/scores.png')
+
+
 if __name__ == '__main__':
-    main()
+    import sys
+    plot() if sys.argv[1:] == ['plot'] else main()
