@@ -91,12 +91,12 @@ Not beating effective distance would still be a result.
 
 ## Milestones
 
-- [ ] 1. **Ground truth.** Country, first-case date, date type, source, set.
+- [x] 1. **Ground truth.** Country, first-case date, date type, source, set.
     - Done: Tables 5 and 6 of Balcan et al. Additional file 1 entered. Each Table 6 date checked against another source and its type recorded, since the table does not say which it is.
     - Status: entered in `data/balcan_dates.csv`. `python -m contagio.ground_truth` adds the date each country first appeared in WHO's daily H1N1 updates and writes `data/ground_truth.csv`. Flagged countries checked, results in the `checked_*` columns: Austria, Italy and Macau use arrival dates; Panama's date is unsupported; Australia's is a later cluster; Solomon Islands had no confirmed case by 18 June and Puerto Rico's first case was linked to a cruise with no checkable date, so both are excluded.
-- [ ] 2. **Flight network.** OpenFlights loaded, airports grouped by country, one weighting applied.
+- [x] 2. **Flight network.** OpenFlights loaded, airports grouped by country, one weighting applied.
     - Done: top destinations from Mexico roughly match Khan et al.
-- [ ] 3. **Single-patch SEIR.**
+- [x] 3. **Single-patch SEIR.**
     - Done: final size matches z = 1 - exp(-R0 z), early growth rate matches theory.
 - [ ] 4. **Stochastic patches and travel.**
     - Done: starting from one infectious case, with exponential infectious periods, the share of runs that die out early (across all patches) is close to 1/R0.
