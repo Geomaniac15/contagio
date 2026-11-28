@@ -1,4 +1,4 @@
-import csv, json, subprocess
+import csv, json, subprocess, collections
 from pathlib import Path
 
 FIXES = {'Macau': 'MO', 'Brunei': 'BN', 'Burma': 'MM', 'Cape Verde': 'CV', 'Congo (Brazzaville)': 'CG', 'Congo (Kinshasa)': 'CD',
@@ -37,14 +37,36 @@ def iso2_to_iso3():
     return {**codes, 'AN': 'ANT', 'TW': 'TWN', 'JE': 'JEY', 'GG': 'GGY',
             'GP': 'GLP', 'MQ': 'MTQ', 'RE': 'REU', 'YT': 'MYT', 'CK': 'COK'}
 
+def country_network(airports):
+    operators = collections.defaultdict(set)
+    for r in csv.reader(open('data/raw/openflights/routes.dat', encoding='utf-8')):
+        src, dst = airports.get(r[2]), airports.get(r[4])
+        if src is None or dst is None or src == dst:
+            continue
+        operators[r[2], r[4]]  # creates the entry, so codeshare-only routes still count
+        if r[6] != 'Y':
+            operators[r[2], r[4]].add(r[0])  # airline code
+
+    network = collections.Counter()
+    for (a, b), airlines in operators.items():
+        network[airports[a], airports[b]] += max(len(airlines), 1)
+
+    return network
+
 if __name__ == '__main__':
-    import collections
     airports = airport_country(iso2_to_iso3())
+    
     routes = list(csv.reader(open('data/raw/openflights/routes.dat', encoding='utf-8')))
     dropped = [r for r in routes if airports.get(r[2]) is None or airports.get(r[4]) is None]
-    unmatched = collections.Counter(x for r in dropped for x in (r[2], r[4]) if airports.get(x) is None)
-    print(f'routes dropped: {len(dropped)} of {len(routes)}; worst airports:', unmatched.most_common(10))
-
+    print(f'routes dropped (unknown airport): {len(dropped)} of {len(routes)}')
+    
     found = set(airports.values())
-    truth = [r['iso3'] for r in csv.DictReader(open('data/ground_truth.csv'))]
-    print('ground truth countries with no airport:', [c for c in truth if c not in found])
+    missing = [r['iso3'] for r in csv.DictReader(open('data/ground_truth.csv')) if r['iso3'] not in found]
+    
+    print('ground truth countries with no airport:', missing)
+    network = country_network(airports)
+    with open('data/network_airlines.csv', 'w', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerow(['origin', 'destination', 'airlines'])
+        writer.writerows((o, d, w) for (o, d), w in sorted(network.items()))
+    print(f'saved data/network_airlines.csv ({len(network)} country pairs)')
