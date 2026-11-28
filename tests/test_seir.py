@@ -28,3 +28,20 @@ def test_early_growth_rate_matches_theory():
     fitted = np.polyfit(days, np.log(out[days, 2]), 1)[0]
     assert fitted == pytest.approx(r, rel=0.01)
 
+
+
+def test_grid_cells_only_move_forward_and_fizzle_below_threshold():
+    from contagio.seir import seir_grid
+    history = seir_grid(30, 60, R0=4, jump_chance=0.1, seed=1)
+    assert (np.diff(history, axis=0) >= 0).all()  # S -> E -> I -> R, never backwards
+    assert (history[-1] == 3).mean() > 0.5
+    # T = 0.30 per link with no jumps: below the 0.5 percolation threshold, so it stays small
+    assert (seir_grid(30, 60, jump_chance=0, seed=1)[-1] > 0).mean() < 0.1
+
+
+def test_every_town_gets_the_single_patch_final_size():
+    from contagio.seir import seir_towns
+    out = seir_towns(5, 400, town=N, seeds=((0, 0),), initial=1)
+    assert np.allclose(out.sum(axis=1), N)  # people are conserved in every town, every day
+    final = out[-1, 3] / N
+    assert np.allclose(final, seir(N, 1, 400)[-1, 3] / N, rtol=0.01)  # same final size as one patch
