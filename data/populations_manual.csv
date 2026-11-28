@@ -1,0 +1,10 @@
+iso3,population,date,source,note
+TWN,23119772,2009-12-31,"Ministry of the Interior household registration, as reported in Taipei Times 2010-01-24 (https://www.taipeitimes.com/News/taiwan/archives/2010/01/24/2003464284)","Article gives 23.12 million; exact figure from Wikipedia, Demographics of Taiwan, which matches it"
+ANT,199929,2009-01-01,"CBS Netherlands Antilles, Statistical Yearbook 2009, Table 1, p. 15 (https://www.cbs.nl/en-gb/publication/2010/48/statistical-yearbook-netherlands-antilles-2009)","Bonaire 12877, Curacao 141766, Saba 1601, St. Eustatius 2768, St. Maarten 40917 (Table 2)"
+REU,816364,2009-01-01,"INSEE, Populations legales 2009, departements et collectivites d'outre-mer (https://www.insee.fr/fr/statistiques/2119792)",
+GLP,401554,2009-01-01,"INSEE, Populations legales 2009 (https://www.insee.fr/fr/statistiques/2119792)",
+MTQ,396404,2009-01-01,"INSEE, Populations legales 2009 (https://www.insee.fr/fr/statistiques/2119792)",
+MYT,193500,2009-01-01,"INSEE censuses: 186452 (2007) and 212645 (2012), Insee Focus 105 Figure 1 (https://insee.fr/fr/statistiques/3286558)","Interpolated: constant growth between the July 2007 and August 2012 censuses"
+JEY,92500,2009-12-31,"States of Jersey Statistics Unit, Jersey resident population 2009, Table 1 (https://www.gov.je/SiteCollectionDocuments/Government%20and%20administration/R%20PopulationUpdate%2020100602%20SU.pdf)","Provisional; later revised to about 96200 after the 2011 census"
+GGY,62274,2009-03-31,"Guernsey Annual Population Bulletin, as cited in Table 3 of the same Jersey Statistics Unit update",
+COK,15100,2009-01-01,"Cook Islands census resident populations: 15234 (2006) and 14974 (2011), via the 2011 census summary (https://stats.gov.ck/?p=5907)","Interpolated; residents only, visitors (about 2800 at the 2011 census) excluded"

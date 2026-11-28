@@ -8,8 +8,10 @@ FIXES = {'Macau': 'MO', 'Brunei': 'BN', 'Burma': 'MM', 'Cape Verde': 'CV', 'Cong
 'Wallis and Futuna': 'WF', 'West Bank': 'PS'}  # the 20 not in the OpenFlights list
 
 WB_CACHE = Path('data/raw/worldbank/countries.json')
-worldbank_api = 'https://api.worldbank.org/v2/country?format=json&per_page=400'
+POP_CACHE = Path('data/raw/worldbank/population_2009.json')
 
+country_api = 'https://api.worldbank.org/v2/country?format=json&per_page=400'
+population_api = 'https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?date=2009&format=json&per_page=400'
 
 def country_iso2():
     names = {r[0]: r[1] for r in csv.reader(open('data/raw/openflights/countries.dat', encoding='utf-8'))}
@@ -29,7 +31,7 @@ def airport_country(iso2_to_iso3):
 def iso2_to_iso3():
     if not WB_CACHE.exists():
         WB_CACHE.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(['curl', '-sSfL', '-o', str(WB_CACHE), worldbank_api], check=True)
+        subprocess.run(['curl', '-sSfL', '-o', str(WB_CACHE), country_api], check=True)
     _, countries = json.loads(WB_CACHE.read_text())
     codes = {c['iso2Code']: c['id'] for c in countries}
     # not in World Bank data: Netherlands Antilles (dissolved 2010), Taiwan, Jersey, Guernsey,
@@ -113,6 +115,18 @@ def symmetric(network):
         out[o, d] = (p, source)
     return out
 
+def populations():
+    if not POP_CACHE.exists():
+        POP_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(['curl', '-sSfL', '-o', str(POP_CACHE), population_api], check=True)
+    _, rows = json.loads(POP_CACHE.read_text())
+    pop = {r['countryiso3code']: r['value'] for r in rows if r['value'] is not None}
+
+    for r in csv.DictReader(open('data/populations_manual.csv')):
+        pop.setdefault(r['iso3'], int(r['population']))  # World Bank wins if it ever has the country
+    
+    return pop
+
 if __name__ == '__main__':
     airports = airport_country(iso2_to_iso3())
     
@@ -140,3 +154,7 @@ if __name__ == '__main__':
         writer.writerows((o, d, round(p), source) for (o, d), (p, source) in sorted(passengers.items()))
     print(f'\nsaved data/network_passengers.csv ({len(passengers)} country pairs)')
     check_against_khan({pair: p for pair, (p, _) in passengers.items()}, 'pass/day')
+
+    pop = populations()
+    print('network countries with no population:',
+          sorted({c for pair in passengers for c in pair} - pop.keys()))
