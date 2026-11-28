@@ -27,3 +27,14 @@ def test_a_run_that_dies_out_ends_with_no_one_exposed_or_infectious():
         out = stochastic_seir(np.array([10_000]), 60, seeds=[0], seed=run)
         if len(out) < 61:  # stopped early
             assert out[-1, 1:3].sum() == 0
+
+
+def test_load_network(tmp_path):
+    from contagio.metapop import load_network
+    path = tmp_path / 'network.csv'
+    path.write_text('origin,destination,passengers_per_day,source\n'
+                    'MEX,USA,100,BTS T-100\nUSA,MEX,100,BTS T-100\nMEX,ESP,7,Eurostat\n')
+    countries, populations, travel = load_network(path, pop={'MEX': 110, 'USA': 300, 'ESP': 46})
+    assert countries == ['ESP', 'MEX', 'USA']
+    assert list(populations) == [46, 110, 300]
+    assert travel[1, 2] == 100 and travel[1, 0] == 7 and travel[0, 1] == 0

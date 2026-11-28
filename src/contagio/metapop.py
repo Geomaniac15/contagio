@@ -1,4 +1,19 @@
+import csv
+
 import numpy as np
+
+from contagio.network import populations as country_populations
+
+
+def load_network(path='data/network_passengers.csv', pop=None):
+    rows = list(csv.DictReader(open(path)))
+    countries = sorted({r[k] for r in rows for k in ('origin', 'destination')})
+    index = {c: i for i, c in enumerate(countries)}
+    populace = country_populations() if populace is None else populace
+    travel = np.zeros((len(countries), len(countries)))
+    for r in rows:
+        travel[index[r['origin']], index[r['destination']]] = float(r['passengers_per_day'])
+    return countries, np.array([pop[c] for c in countries], dtype=np.int64), travel
 
 
 def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, infectious=2.5, dt=0.1, seed=None):
