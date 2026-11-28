@@ -62,7 +62,7 @@ OpenFlights gives routes but not passenger numbers, so routes need weights. Opti
 2. Gravity model: weight proportional to (pop_i x pop_j) / distance^k
 3. Seat capacity from aircraft type (`equipment`) x an assumed load factor
 
-Check on the network: Khan et al. report 2.35 million passengers from Mexico to 1,018 cities in 164 countries in March and April 2008. The weighted network should rank roughly the same countries highest for flights out of Mexico.
+Check on the network: Khan et al. report 2.35 million passengers from Mexico to 1,018 cities in 164 countries in March and April 2008. The weighted network should rank roughly the same countries highest for flights out of Mexico. Their Supplementary Table 1 gives passengers to the top 50 cities (74.6% of departures), which is the comparison used.
 
 ## Model
 
@@ -96,7 +96,8 @@ Not beating effective distance would still be a result.
     - Status: entered in `data/balcan_dates.csv`. `python -m contagio.ground_truth` adds the date each country first appeared in WHO's daily H1N1 updates and writes `data/ground_truth.csv`. Flagged countries checked, results in the `checked_*` columns: Austria, Italy and Macau use arrival dates; Panama's date is unsupported; Australia's is a later cluster; Solomon Islands had no confirmed case by 18 June and Puerto Rico's first case was linked to a cruise with no checkable date, so both are excluded.
 - [x] 2. **Flight network.** OpenFlights loaded, airports grouped by country, one weighting applied.
     - Done: top destinations from Mexico roughly match Khan et al.
-- [x] 3. **Single-patch SEIR.**
+    - Status: `python -m contagio.network` writes `data/network_airlines.csv` (4,525 country pairs). Weight = airlines operating each airport pair (1 if only listed as a codeshare), summed by country pair. 559 of 67,663 routes dropped for unknown airports. Against Khan et al.'s passengers from Mexico (Supplementary Table 1, top 50 cities summed by country, `data/khan_destinations.csv`): Spearman rho = 0.51 (p = 0.053) on 15 countries, US and Canada correctly first and second. Underrated: France (Khan 3rd, ours 10th), Argentina, Guatemala, Brazil (6th to 8th, ours tied 13th). Overrated: UK (9th, ours 3rd), from holiday charter airlines out of Cancun. Baseline for milestone 9.
+- [ ] 3. **Single-patch SEIR.**
     - Done: final size matches z = 1 - exp(-R0 z), early growth rate matches theory.
 - [ ] 4. **Stochastic patches and travel.**
     - Done: starting from one infectious case, with exponential infectious periods, the share of runs that die out early (across all patches) is close to 1/R0.

@@ -53,6 +53,25 @@ def country_network(airports):
 
     return network
 
+
+def check_against_khan(network):
+    """Rank correlation between airlines from Mexico and Khan et al.'s 2008 passengers from Mexico."""
+    from scipy.stats import rankdata, spearmanr
+
+    khan = {r['iso3']: int(r['passengers']) for r in csv.DictReader(open('data/khan_destinations.csv'))}
+    ours = {d: w for (o, d), w in network.items() if o == 'MEX'}
+    countries = sorted(khan, key=khan.get, reverse=True)
+    rho, p = spearmanr([khan[c] for c in countries], [ours.get(c, 0) for c in countries])
+
+    # 'average' ranks, as spearmanr uses, so tied countries share a rank
+    our_rank = dict(zip(countries, rankdata([-ours.get(c, 0) for c in countries])))
+    print(f'{"country":8}{"Khan rank":>10}{"passengers":>12}{"our rank":>10}{"airlines":>10}')
+    for i, c in enumerate(countries, 1):
+        print(f'{c:8}{i:>10}{khan[c]:>12,}{our_rank[c]:>10g}{ours.get(c, 0):>10}')
+    print(f'Spearman rho = {rho:.2f} (p = {p:.3f}) on {len(countries)} countries')
+    return rho
+
+
 if __name__ == '__main__':
     airports = airport_country(iso2_to_iso3())
     
@@ -70,3 +89,4 @@ if __name__ == '__main__':
         writer.writerow(['origin', 'destination', 'airlines'])
         writer.writerows((o, d, w) for (o, d), w in sorted(network.items()))
     print(f'saved data/network_airlines.csv ({len(network)} country pairs)')
+    check_against_khan(network)
