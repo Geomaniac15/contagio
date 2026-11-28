@@ -1,16 +1,3 @@
-"""Milestone 6: fit R0 and initial infections to first-case dates: python -m contagio.fit
-
-Like Balcan et al., the fit uses dates, not order: for each (R0, initial infections) an ensemble of
-runs gives each fitting country a distribution of arrival days, and the observed day is scored
-under it (a log-likelihood, summed over countries). Observed days are Balcan et al.'s own dates
-(`balcan_date`: symptom onset, else arrival, else confirmation), which are closer to the model's
-arrival than WHO report dates. Four fits: Mexico-only or Mexico-plus-US seeding, on the 11 fitting
-countries or on all 12 (adding the US). The best Mexico-only fit on the 11 is then scored on the
-held-out countries, as in milestone 5.
-
-Not yet in the model: seasonality and the drop in R in Mexico from 24 April, so the fitted R0
-absorbs both. Writes data/fit_grid.csv and data/fit_best.csv. Run from the project folder.
-"""
 import csv
 import time
 
