@@ -1,4 +1,4 @@
-import csv, json, subprocess, collections
+import csv, json, subprocess, collections, calendar
 from pathlib import Path
 
 FIXES = {'Macau': 'MO', 'Brunei': 'BN', 'Burma': 'MM', 'Cape Verde': 'CV', 'Congo (Brazzaville)': 'CG', 'Congo (Kinshasa)': 'CD',
@@ -87,6 +87,31 @@ def check_against_khan(network, unit):
     print(f'Spearman rho = {rho:.2f} (p = {p:.3f}) on {len(countries)} countries')
     return rho
 
+def passenger_network(seats, months=((2009, 2), (2009, 3), (2009, 4)), load=0.68):
+    """Passengers/day per country pair: official counts where available, else seats * load."""
+    days = sum(calendar.monthrange(y, m)[1] for y, m in months)
+    totals = collections.defaultdict(collections.Counter)
+    for r in csv.DictReader(open('data/passengers_monthly.csv')):
+        if (int(r['year']), int(r['month'])) in months:
+            totals[r['source']][r['origin'], r['destination']] += int(r['passengers'])
+    network = {pair: (s * load, 'seats') for pair, s in seats.items()}
+    for source in ('Eurostat', 'BTS T-100', 'ANAC Brazil'):  # later sources overwrite earlier ones
+        network.update({pair: (p / days, source) for pair, p in totals[source].items()})
+    for r in csv.DictReader(open('data/passengers_manual.csv')):
+        network[r['origin'], r['destination']] = (int(r['passengers']) / 365, r['source'])
+    return symmetric(network)
+
+
+def symmetric(network):
+    """Average each pair's two directions, as Balcan et al. assume. Also repairs one-sided gaps
+    such as ANAC's March 2009 Mexico->Brazil (976 against 5,530 the other way)."""
+    out = {}
+    for (o, d), (p, source) in network.items():
+        if (d, o) in network:
+            back, back_source = network[d, o]
+            p, source = (p + back) / 2, source if source == back_source else f'{source}+{back_source}'
+        out[o, d] = (p, source)
+    return out
 
 if __name__ == '__main__':
     airports = airport_country(iso2_to_iso3())
@@ -107,3 +132,11 @@ if __name__ == '__main__':
             writer.writerows((o, d, round(w)) for (o, d), w in sorted(network.items()))
         print(f'\nsaved data/network_{name}.csv ({len(network)} country pairs)')
         check_against_khan(network, unit)
+
+    passengers = passenger_network(network)
+    with open('data/network_passengers.csv', 'w', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerow(['origin', 'destination', 'passengers_per_day', 'source'])
+        writer.writerows((o, d, round(p), source) for (o, d), (p, source) in sorted(passengers.items()))
+    print(f'\nsaved data/network_passengers.csv ({len(passengers)} country pairs)')
+    check_against_khan({pair: p for pair, (p, _) in passengers.items()}, 'pass/day')

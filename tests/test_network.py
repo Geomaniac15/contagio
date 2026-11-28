@@ -1,4 +1,4 @@
-from contagio.network import country_network, seats_per_route
+from contagio.network import country_network, seats_per_route, symmetric
 
 
 def route(airline, src, dst, codeshare='', equipment='320'):
@@ -23,3 +23,12 @@ def test_seats_average_listed_types_and_default_unknown():
     assert weight(route('AM', 'MEX', 'EZE', equipment='763 777')) == (230 + 310) / 2
     assert weight(route('XX', 'A', 'B', equipment='ZZZ')) == 150
     assert weight(route('XX', 'A', 'B', equipment='')) == 150
+
+
+def test_symmetric_averages_directions_and_keeps_one_way_pairs():
+    network = {('MEX', 'BRA'): (100, 'ANAC'), ('BRA', 'MEX'): (300, 'ANAC'),
+               ('MEX', 'GTM'): (50, 'seats'), ('GTM', 'MEX'): (70, 'BTS'),
+               ('MEX', 'CUB'): (40, 'seats')}
+    assert symmetric(network) == {('MEX', 'BRA'): (200, 'ANAC'), ('BRA', 'MEX'): (200, 'ANAC'),
+                                  ('MEX', 'GTM'): (60, 'seats+BTS'), ('GTM', 'MEX'): (60, 'BTS+seats'),
+                                  ('MEX', 'CUB'): (40, 'seats')}
