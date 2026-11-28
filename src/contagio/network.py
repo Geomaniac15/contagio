@@ -37,25 +37,41 @@ def iso2_to_iso3():
     return {**codes, 'AN': 'ANT', 'TW': 'TWN', 'JE': 'JEY', 'GG': 'GGY',
             'GP': 'GLP', 'MQ': 'MTQ', 'RE': 'REU', 'YT': 'MYT', 'CK': 'COK'}
 
-def country_network(airports):
-    operators = collections.defaultdict(set)
-    for r in csv.reader(open('data/raw/openflights/routes.dat', encoding='utf-8')):
+def country_network(airports, routes, weight=lambda route: 1):
+    """{(origin ISO3, destination ISO3): summed weight of operating airlines' routes}.
+    A route listed only as codeshares counts once, using its first codeshare row."""
+    operating = collections.defaultdict(list)  # (src airport, dst airport) -> rows
+    codeshare = {}
+    for r in routes:
         src, dst = airports.get(r[2]), airports.get(r[4])
         if src is None or dst is None or src == dst:
             continue
-        operators[r[2], r[4]]  # creates the entry, so codeshare-only routes still count
-        if r[6] != 'Y':
-            operators[r[2], r[4]].add(r[0])  # airline code
+        if r[6] == 'Y':
+            codeshare.setdefault((r[2], r[4]), r)
+        else:
+            operating[r[2], r[4]].append(r)
 
     network = collections.Counter()
-    for (a, b), airlines in operators.items():
-        network[airports[a], airports[b]] += max(len(airlines), 1)
-
+    for pair in operating.keys() | codeshare.keys():
+        rows = operating.get(pair) or [codeshare[pair]]
+        network[airports[pair[0]], airports[pair[1]]] += sum(weight(r) for r in rows)
     return network
 
 
-def check_against_khan(network):
-    """Rank correlation between airlines from Mexico and Khan et al.'s 2008 passengers from Mexico."""
+def seats_per_route(table='data/aircraft_seats.csv', default=150):
+    """Weight for country_network: mean seats of the aircraft types listed on a route.
+    shortcut: assumes one flight per airline per day, since OpenFlights has no frequencies."""
+    seats = {r['iata']: int(r['seats']) for r in csv.DictReader(open(table))}
+
+    def weight(route):
+        # types not in the table (under 5% of mentions) get a typical narrow-body
+        types = [seats.get(t, default) for t in route[8].split()] or [default]
+        return sum(types) / len(types)
+    return weight
+
+
+def check_against_khan(network, unit):
+    """Rank correlation between our weights from Mexico and Khan et al.'s 2008 passengers from Mexico."""
     from scipy.stats import rankdata, spearmanr
 
     khan = {r['iso3']: int(r['passengers']) for r in csv.DictReader(open('data/khan_destinations.csv'))}
@@ -65,9 +81,9 @@ def check_against_khan(network):
 
     # 'average' ranks, as spearmanr uses, so tied countries share a rank
     our_rank = dict(zip(countries, rankdata([-ours.get(c, 0) for c in countries])))
-    print(f'{"country":8}{"Khan rank":>10}{"passengers":>12}{"our rank":>10}{"airlines":>10}')
+    print(f'{"country":8}{"Khan rank":>10}{"passengers":>12}{"our rank":>10}{unit:>10}')
     for i, c in enumerate(countries, 1):
-        print(f'{c:8}{i:>10}{khan[c]:>12,}{our_rank[c]:>10g}{ours.get(c, 0):>10}')
+        print(f'{c:8}{i:>10}{khan[c]:>12,}{our_rank[c]:>10g}{ours.get(c, 0):>10,.0f}')
     print(f'Spearman rho = {rho:.2f} (p = {p:.3f}) on {len(countries)} countries')
     return rho
 
@@ -83,10 +99,11 @@ if __name__ == '__main__':
     missing = [r['iso3'] for r in csv.DictReader(open('data/ground_truth.csv')) if r['iso3'] not in found]
     
     print('ground truth countries with no airport:', missing)
-    network = country_network(airports)
-    with open('data/network_airlines.csv', 'w', newline='') as file:
-        writer = csv.writer(file)
-        writer.writerow(['origin', 'destination', 'airlines'])
-        writer.writerows((o, d, w) for (o, d), w in sorted(network.items()))
-    print(f'saved data/network_airlines.csv ({len(network)} country pairs)')
-    check_against_khan(network)
+    for name, unit, weight in [('airlines', 'airlines', lambda route: 1), ('seats', 'seats/day', seats_per_route())]:
+        network = country_network(airports, routes, weight)
+        with open(f'data/network_{name}.csv', 'w', newline='') as file:
+            writer = csv.writer(file)
+            writer.writerow(['origin', 'destination', name])
+            writer.writerows((o, d, round(w)) for (o, d), w in sorted(network.items()))
+        print(f'\nsaved data/network_{name}.csv ({len(network)} country pairs)')
+        check_against_khan(network, unit)

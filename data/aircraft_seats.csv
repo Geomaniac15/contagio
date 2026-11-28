@@ -1,0 +1,74 @@
+iata,aircraft,seats
+100,Fokker 100,100
+310,Airbus A310,220
+318,Airbus A318,110
+319,Airbus A319,124
+320,Airbus A320,150
+321,Airbus A321,185
+32A,Airbus A320 (sharklets),150
+32S,Airbus A318/A319/A320/A321,150
+330,Airbus A330,270
+332,Airbus A330-200,250
+333,Airbus A330-300,290
+340,Airbus A340,280
+343,Airbus A340-300,280
+345,Airbus A340-500,290
+346,Airbus A340-600,330
+388,Airbus A380-800,520
+717,Boeing 717,110
+733,Boeing 737-300,130
+734,Boeing 737-400,150
+735,Boeing 737-500,110
+736,Boeing 737-600,110
+737,Boeing 737,140
+738,Boeing 737-800,162
+739,Boeing 737-900,180
+73C,Boeing 737-300 (winglets),130
+73G,Boeing 737-700,128
+73H,Boeing 737-800 (winglets),162
+73J,Boeing 737-900 (winglets),180
+73W,Boeing 737-700 (winglets),128
+744,Boeing 747-400,400
+74E,Boeing 747-400 Combi,270
+74H,Boeing 747-8,410
+74M,Boeing 747-400 Combi,270
+74Y,Boeing 747-400 Freighter,0
+752,Boeing 757-200,200
+757,Boeing 757,200
+75W,Boeing 757-200 (winglets),190
+762,Boeing 767-200,200
+763,Boeing 767-300,230
+764,Boeing 767-400,245
+767,Boeing 767,230
+76W,Boeing 767-300 (winglets),230
+772,Boeing 777-200,300
+773,Boeing 777-300,360
+777,Boeing 777,310
+77L,Boeing 777-200LR,300
+77W,Boeing 777-300ER,350
+77X,Boeing 777 Freighter,0
+787,Boeing 787,250
+788,Boeing 787-8,240
+AR1,Avro RJ100,100
+AT7,ATR 72,68
+ATR,ATR 42/72,60
+CNC,Cessna (light aircraft),9
+CR2,Bombardier CRJ200,50
+CR7,Bombardier CRJ700,70
+CR9,Bombardier CRJ900,80
+CRJ,Bombardier CRJ,60
+DH4,Bombardier Dash 8 Q400,74
+DH8,Bombardier Dash 8,50
+E70,Embraer 170,70
+E75,Embraer 175,78
+E90,Embraer 190,100
+E95,Embraer 195,116
+EMJ,Embraer 170/190,90
+ER4,Embraer ERJ-145,50
+ERD,Embraer ERJ-140,44
+ERJ,Embraer ERJ,50
+F70,Fokker 70,80
+M80,McDonnell Douglas MD-80,150
+M83,McDonnell Douglas MD-83,150
+M88,McDonnell Douglas MD-88,150
+SF3,Saab 340,34
