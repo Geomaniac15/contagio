@@ -9,6 +9,7 @@ dependencies = [
     'scipy>=1.11',
     'matplotlib>=3.8',
     'requests>=2.34',
+    "plotly>=7.2.0",
 ]
 
 [dependency-groups]
