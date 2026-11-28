@@ -23,5 +23,7 @@ def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, in
         if step % steps_per_day == 0:
             history.append(np.stack([S, E, I, R]))
         if E.sum() + I.sum() == 0:  # died out: nothing more can happen
+            if step % steps_per_day:
+                history.append(np.stack([S, E, I, R]))  # keep the final state, even mid-day
             break
     return np.array(history)

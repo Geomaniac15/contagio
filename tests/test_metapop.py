@@ -20,3 +20,10 @@ def test_only_seed_countries_start_infected_and_people_are_conserved():
     out = stochastic_seir(populations, 30, seeds=[1], initial=5, seed=0)
     assert list(out[0, 2]) == [0, 5, 0]
     assert (out.sum(axis=1) == populations).all()
+
+
+def test_a_run_that_dies_out_ends_with_no_one_exposed_or_infectious():
+    for run in range(20):
+        out = stochastic_seir(np.array([10_000]), 60, seeds=[0], seed=run)
+        if len(out) < 61:  # stopped early
+            assert out[-1, 1:3].sum() == 0
