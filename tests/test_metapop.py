@@ -69,3 +69,33 @@ def test_source_records_where_each_country_was_infected_from():
     _, arrival = stochastic_seir(populations, 80, seeds=[0], initial=20, travel=travel, seed=0, source=source)
     assert np.isfinite(arrival).all()
     assert list(source) == [-1, 0, 1]
+
+
+def test_symptomatic_travel_halves_exports():
+    # as test_exports_match_the_travel_rate, with symptomatic people flying half as often
+    populations, travel = np.array([10_000, 10_000]), np.array([[0, 1000], [0, 0]])
+    full = half = 0
+    for seed in range(20):
+        full += stochastic_seir(populations, 1, seeds=[0], initial=1000, R0=0, infectious=1e9, travel=travel,
+                                seed=seed)[0][-1, 2, 1]
+        half += stochastic_seir(populations, 1, seeds=[0], initial=1000, R0=0, infectious=1e9, travel=travel,
+                                seed=seed, symptomatic_travel=0.5)[0][-1, 2, 1]
+    assert half / full == pytest.approx(0.5, abs=0.06)
+
+
+def test_asymptomatic_keeps_R0_as_the_average():
+    # final size depends only on R0, so splitting infections must not change it
+    plain, _ = stochastic_seir(np.array([200_000]), 300, seeds=[0], initial=50, R0=1.75, seed=0)
+    split, _ = stochastic_seir(np.array([200_000]), 300, seeds=[0], initial=50, R0=1.75, seed=0,
+                               asymptomatic=0.33, asymptomatic_infectiousness=0.5)
+    assert split[-1, 3, 0] / plain[-1, 3, 0] == pytest.approx(1, abs=0.03)
+
+
+def test_intervention_sets_R_in_that_country_only():
+    populations = np.array([1_000_000, 1_000_000])
+    kwargs = dict(seeds=[0, 1], initial=200, R0=2.0, seed=0)
+    free, _ = stochastic_seir(populations, 40, **kwargs)
+    controlled, _ = stochastic_seir(populations, 40, interventions=[(0, 10, 40, 0.9)], **kwargs)
+    assert controlled[-1, 2, 0] < free[-1, 2, 0] / 10  # R 0.9 from day 10: country 0's epidemic shrinks
+    # country 1 untouched: not identical, since both countries draw from one random stream, but close
+    assert controlled[-1, 2, 1] == pytest.approx(free[-1, 2, 1], rel=0.1)

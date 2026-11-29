@@ -20,20 +20,30 @@ def load_network(path='data/network_passengers.csv', pop=None):
 
 
 def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, infectious=2.5, dt=0.1, seed=None, travel=None,
-                    source=None):
+                    source=None, asymptomatic=0.0, asymptomatic_infectiousness=0.5, symptomatic_travel=1.0,
+                    interventions=()):
     """Stochastic SEIR in each country, with infected people (E and I) flying between countries.
     populations: 1-D array, one entry per country. travel[i, j]: passengers per day from i to j (None for no travel).
     Returns (history, arrival): history[day, compartment (S, E, I, R), country] of people, and
     arrival[country], the first day it had anyone exposed or infectious (NaN if never).
     source: optional integer array of -1s, one per country; filled in with the country each one's
-    first infected traveller came from (seed countries and countries never reached stay -1)."""
+    first infected traveller came from (seed countries and countries never reached stay -1).
+
+    Balcan et al.'s extras, all off by default:
+    asymptomatic: share of infections with no symptoms, infecting at `asymptomatic_infectiousness` times
+        the rate of symptomatic ones. R0 stays the average over both, so beta is raised to match.
+    symptomatic_travel: how often symptomatic people fly, relative to everyone else (Balcan et al.: 0.5).
+    interventions: (country index, first day, last day, R) entries; R applies in that country on those days.
+    I in history is symptomatic plus asymptomatic; the starting cases are symptomatic."""
     rng = np.random.default_rng(seed)
     S = np.array(populations, dtype=np.int64)
-    E, I, R = np.zeros_like(S), np.zeros_like(S), np.zeros_like(S)
+    E, I, A, R = (np.zeros_like(S) for _ in range(4))  # I: symptomatic infectious, A: asymptomatic
     for country in seeds:
         S[country] -= initial
         I[country] += initial
-    beta = R0 / infectious
+    # R0 = beta * infectious period * average infectiousness, averaged over symptomatic and asymptomatic
+    mean_infectiousness = 1 - asymptomatic + asymptomatic * asymptomatic_infectiousness
+    beta = R0 / infectious / mean_infectiousness
     # dt / period, not 1 - exp(-dt / period): a stage then lasts exactly period / dt steps on average
     p_onset, p_recover = dt / latent, dt / infectious
     # chance per step that one person in country i flies to country j
@@ -43,30 +53,44 @@ def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, in
     arrival[list(seeds)] = 0
 
     steps_per_day = round(1 / dt)
-    history = [np.stack([S, E, I, R])]
+    history = [np.stack([S, E, I + A, R])]
     for step in range(1, days * steps_per_day + 1):
-        new_exposed = rng.binomial(S, -np.expm1(-beta * I / populations * dt))
-        new_infectious = rng.binomial(E, p_onset)
+        day = step / steps_per_day
+        scale = np.ones(len(S))
+        for country, first, last, r in interventions:
+            if first <= day < last + 1:
+                scale[country] = r / R0
+        infecting = I + asymptomatic_infectiousness * A if asymptomatic else I
+        new_exposed = rng.binomial(S, -np.expm1(-beta * scale * infecting / populations * dt))
+        onset = rng.binomial(E, p_onset)
         new_recovered = rng.binomial(I, p_recover)
-        S, E, I, R = S - new_exposed, E + new_exposed - new_infectious, I + new_infectious - new_recovered, R + new_recovered
+        if asymptomatic:  # only when on, so runs with it off use exactly the same random numbers as before
+            onset_asymptomatic = rng.binomial(onset, asymptomatic)
+            recovered_asymptomatic = rng.binomial(A, p_recover)
+            A = A + onset_asymptomatic - recovered_asymptomatic
+        else:
+            onset_asymptomatic = recovered_asymptomatic = 0
+        S, E, I, R = (S - new_exposed, E + new_exposed - onset, I + onset - onset_asymptomatic - new_recovered,
+                      R + new_recovered + recovered_asymptomatic)
 
         if p_travel is not None:
-            for X in (E, I):
+            groups = [(E, 1.0), (I, symptomatic_travel)] + ([(A, 1.0)] if asymptomatic else [])
+            for X, rate in groups:
                 for i in np.flatnonzero(X):  # only countries with someone to move
-                    p = p_travel[i]
+                    p = p_travel[i] * rate
                     moved = rng.multinomial(X[i], np.append(p, 1 - p.sum()))[:-1]
                     if source is not None:
-                        first = (moved > 0) & np.isnan(arrival) & (source < 0)
-                        source[first] = i
+                        newly = (moved > 0) & np.isnan(arrival) & (source < 0)
+                        source[newly] = i
                     X[i] -= moved.sum()
                     X += moved
-        arrival[np.isnan(arrival) & (E + I > 0)] = step / steps_per_day
+        arrival[np.isnan(arrival) & (E + I + A > 0)] = day
 
         if step % steps_per_day == 0:
-            history.append(np.stack([S, E, I, R]))
-        if E.sum() + I.sum() == 0:  # died out: nothing more can happen
+            history.append(np.stack([S, E, I + A, R]))
+        if E.sum() + I.sum() + A.sum() == 0:  # died out: nothing more can happen
             if step % steps_per_day:
-                history.append(np.stack([S, E, I, R]))  # keep the final state, even mid-day
+                history.append(np.stack([S, E, I + A, R]))  # keep the final state, even mid-day
             break
     return np.array(history), arrival
 
