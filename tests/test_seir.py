@@ -46,3 +46,10 @@ def test_every_town_gets_the_single_patch_final_size():
     assert (out.sum(axis=1) == N).all()  # whole people are conserved in every town, every day
     final = out[-1, 3] / N
     assert np.allclose(final, seir(N, 1, 400)[-1, 3] / N, rtol=0.01)  # same final size as one patch
+
+
+def test_growth_rate_matches_the_formula():
+    from contagio.restrictions import growth_rate
+    r = growth_rate(1.75)
+    assert (1 + r * 1.1) * (1 + r * 2.5) == pytest.approx(1.75)
+    assert r == pytest.approx(0.1828, abs=1e-3)  # as test_seir's growth rate check
