@@ -19,11 +19,14 @@ def load_network(path='data/network_passengers.csv', pop=None):
     return countries, np.array([pop[c] for c in countries], dtype=np.int64), travel
 
 
-def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, infectious=2.5, dt=0.1, seed=None, travel=None):
+def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, infectious=2.5, dt=0.1, seed=None, travel=None,
+                    source=None):
     """Stochastic SEIR in each country, with infected people (E and I) flying between countries.
     populations: 1-D array, one entry per country. travel[i, j]: passengers per day from i to j (None for no travel).
     Returns (history, arrival): history[day, compartment (S, E, I, R), country] of people, and
-    arrival[country], the first day it had anyone exposed or infectious (NaN if never)."""
+    arrival[country], the first day it had anyone exposed or infectious (NaN if never).
+    source: optional integer array of -1s, one per country; filled in with the country each one's
+    first infected traveller came from (seed countries and countries never reached stay -1)."""
     rng = np.random.default_rng(seed)
     S = np.array(populations, dtype=np.int64)
     E, I, R = np.zeros_like(S), np.zeros_like(S), np.zeros_like(S)
@@ -52,6 +55,9 @@ def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, in
                 for i in np.flatnonzero(X):  # only countries with someone to move
                     p = p_travel[i]
                     moved = rng.multinomial(X[i], np.append(p, 1 - p.sum()))[:-1]
+                    if source is not None:
+                        first = (moved > 0) & np.isnan(arrival) & (source < 0)
+                        source[first] = i
                     X[i] -= moved.sum()
                     X += moved
         arrival[np.isnan(arrival) & (E + I > 0)] = step / steps_per_day
@@ -130,5 +136,100 @@ def world_map(days=150, initial=10, seed=1, start='2009-02-18', path='figures/wo
     return fig
 
 
+def flight_map(days=120, initial=5, R0=1.5, seed=0, start='2009-02-18', routes=400, path='figures/flights.html'):
+    """Animated map of how one run spreads by air. Faint grey lines: the busiest routes in the passenger
+    network. Red arcs: the flight that carried each country's first infected traveller, drawn on the day
+    it landed (bright for the last 3 days). Dots: countries reached, sized by how many are infectious.
+    Defaults are the milestone 6 fit (R0 1.5, 5 cases). Writes an HTML page; open it in a browser."""
+    import datetime
+    from pathlib import Path
+
+    import plotly.graph_objects as go
+
+    from contagio.score import gateways
+
+    countries, populations, travel = load_network()
+    mex = countries.index('MEX')
+    while True:  # first run from `seed` on that does not die out
+        source = np.full(len(countries), -1)
+        history, arrival = stochastic_seir(populations, days, seeds=[mex], initial=initial, R0=R0,
+                                           travel=travel, seed=seed, source=source)
+        if len(history) == days + 1:
+            break
+        seed += 1
+    gate = gateways()
+    lat = np.array([gate[c][0] if c in gate else np.nan for c in countries])
+    lon = np.array([gate[c][1] if c in gate else np.nan for c in countries])
+    dates = [datetime.date.fromisoformat(start) + datetime.timedelta(d) for d in range(days + 1)]
+
+    def lines(pairs):
+        """One trace's worth of line coordinates, pairs separated by None."""
+        la, lo = [], []
+        for i, j in pairs:
+            la += [lat[i], lat[j], None]
+            lo += [lon[i], lon[j], None]
+        return la, lo
+
+    # background: the busiest routes, each pair once
+    sym = np.triu(travel + travel.T)
+    top = np.dstack(np.unravel_index(np.argsort(sym, axis=None)[::-1][:routes], sym.shape))[0]
+    bg_lat, bg_lon = lines(top)
+
+    def arcs(day, recent):
+        reached = [j for j in range(len(countries)) if source[j] >= 0 and arrival[j] <= day
+                   and (arrival[j] > day - 3) == recent]
+        return lines([(source[j], j) for j in reached])
+
+    def frame_data(day):
+        old, new = arcs(day, False), arcs(day, True)
+        here = [i for i in range(len(countries)) if arrival[i] <= day and np.isfinite(lat[i])]
+        infectious = history[day, 2, here] + history[day, 1, here]
+        text = [f'{countries[i]}: reached {dates[int(arrival[i])]:%d %b}'
+                + (f' from {countries[source[i]]}' if source[i] >= 0 else ' (start)')
+                + f'<br>exposed or infectious now: {history[day, 1, i] + history[day, 2, i]:,}' for i in here]
+        return [
+            go.Scattergeo(lat=old[0], lon=old[1], mode='lines', line=dict(color='rgba(196,52,45,0.45)', width=1),
+                          hoverinfo='skip', name='first infected flight into a country'),
+            go.Scattergeo(lat=new[0], lon=new[1], mode='lines', line=dict(color='#c4342d', width=2.5),
+                          hoverinfo='skip', name='... in the last 3 days'),
+            go.Scattergeo(lat=lat[here], lon=lon[here], mode='markers', text=text, hoverinfo='text',
+                          marker=dict(size=4 + 3 * np.log10(1 + infectious), color='#c4342d',
+                                      line=dict(color='white', width=0.5)), name='country reached'),
+        ]
+
+    fig = go.Figure([go.Scattergeo(lat=bg_lat, lon=bg_lon, mode='lines', hoverinfo='skip',
+                                   line=dict(color='rgba(120,120,120,0.25)', width=0.6),
+                                   name=f'{routes} busiest routes')] + frame_data(0))
+    reached_by = lambda d: int(np.sum(arrival <= d))
+    fig.frames = [go.Frame(name=str(d), traces=[1, 2, 3], data=frame_data(d),
+                           layout=dict(title_text=title(d, dates, reached_by(d), len(countries))))
+                  for d in range(days + 1)]
+    fig.update_geos(projection_type='natural earth', showland=True, landcolor='#ececec', showcountries=True,
+                    countrycolor='white', showocean=True, oceancolor='#f7f9fb', showframe=False,
+                    lataxis_range=[-58, 85], fitbounds=False)
+    fig.update_layout(
+        title=dict(text=title(0, dates, reached_by(0), len(countries)), x=0.5), height=720,
+        margin=dict(l=10, r=10, t=90, b=10), legend=dict(orientation='h', x=0.5, xanchor='center', y=-0.02),
+        updatemenus=[dict(type='buttons', x=0, y=1.08, xanchor='left', buttons=[
+            dict(label='Play', method='animate', args=[None, dict(frame=dict(duration=150), fromcurrent=True)]),
+            dict(label='Pause', method='animate', args=[[None], dict(mode='immediate', frame=dict(duration=0))])])],
+        sliders=[dict(active=0, y=0, currentvalue=dict(prefix='Day ', font=dict(color='#333', size=14)),
+                      font=dict(color='rgba(0,0,0,0)'),  # 120 tick labels would overlap
+                      steps=[dict(label=f'{d} ({dates[d]:%d %b})', method='animate',
+                                  args=[[str(d)], dict(mode='immediate', frame=dict(duration=0))])
+                             for d in range(days + 1)])])
+    Path(path).parent.mkdir(exist_ok=True)
+    fig.write_html(path, include_plotlyjs='cdn', auto_play=False)
+    print(f'saved {path}: open it in a browser')
+    return fig
+
+
+def title(day, dates, reached, total):
+    return (f'How H1N1 travels: {dates[day]:%d %B %Y}, {reached} of {total} countries reached'
+            '<br><sup>One simulated run from 5 cases in Mexico on 18 February, R0 1.5 (milestone 6 fit). '
+            'Red arcs: the flight that carried each country\'s first infected traveller. Hover a dot.</sup>')
+
+
 if __name__ == '__main__':
-    world_map()
+    import sys
+    flight_map() if sys.argv[1:] == ['flights'] else world_map()

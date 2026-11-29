@@ -59,3 +59,13 @@ def test_exports_match_the_travel_rate():
     out, _ = stochastic_seir(populations, 1, seeds=[0], initial=1000, R0=0, infectious=1e9, travel=travel, seed=0)
     expected = 1000 * (1 - (1 - 1000 / 10_000 * 0.1) ** 10)  # 10 steps of 1% each
     assert out[-1, 2, 1] == pytest.approx(expected, rel=0.15)
+
+
+def test_source_records_where_each_country_was_infected_from():
+    # 0 -> 1 -> 2 in a chain: 2 can only be reached through 1
+    populations = np.array([10_000, 10_000, 10_000])
+    travel = np.array([[0, 500, 0], [500, 0, 500], [0, 500, 0]])
+    source = np.full(3, -1)
+    _, arrival = stochastic_seir(populations, 80, seeds=[0], initial=20, travel=travel, seed=0, source=source)
+    assert np.isfinite(arrival).all()
+    assert list(source) == [-1, 0, 1]
