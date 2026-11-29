@@ -44,3 +44,11 @@ def test_bootstrap_difference():
     noisy = right + np.random.default_rng(1).normal(0, 15, 30)
     diff, low, high, share = bootstrap_difference(right, noisy, obs, countries, n=200)
     assert diff > 0 and low > 0 and share > 0.95  # perfect order clearly beats a noisy one
+
+
+def test_observed_counts_days_from_the_start_date():
+    import datetime
+    from contagio.score import START, observed
+    base = observed(('fitting',), column='balcan_date')
+    early = observed(('fitting',), column='balcan_date', start=START - datetime.timedelta(days=7))
+    assert base and all(early[c] == base[c] + 7 for c in base)

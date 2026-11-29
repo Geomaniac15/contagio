@@ -21,9 +21,9 @@ START = datetime.date(2009, 2, 18)  # Balcan et al.'s start date, day 0
 MEXICO_CITY = (19.4363, -99.072098)  # airport MEX in OpenFlights airports.dat
 
 
-def observed(sets=('held_out',), column='who_first_report'):
-    """{ISO3: days from START to the observed date} for countries in `sets` that have a date."""
-    return {r['iso3']: (datetime.date.fromisoformat(r[column]) - START).days
+def observed(sets=('held_out',), column='who_first_report', start=START):
+    """{ISO3: days from `start` (day 0 of the runs) to the observed date} for countries in `sets` that have a date."""
+    return {r['iso3']: (datetime.date.fromisoformat(r[column]) - start).days
             for r in csv.DictReader(open('data/ground_truth.csv'))
             if r['set'] in sets and r[column]}
 
@@ -35,6 +35,8 @@ def ensemble(countries, populations, travel, runs=200, days=150, initial=10, ori
     model: passed on to stochastic_seir, e.g. R0. Run r always uses random seed r, so ensembles
     with different parameters share random numbers and compare with less noise."""
     seeds = [countries.index(c) for c in (origins or [origin])]
+    if 'interventions' in model:  # given by ISO3 code, the model wants country indices
+        model = {**model, 'interventions': [(countries.index(c), *rest) for c, *rest in model['interventions']]}
     arrivals = []
     for run in range(runs):
         history, arrival = stochastic_seir(populations, days, seeds=seeds, initial=initial,

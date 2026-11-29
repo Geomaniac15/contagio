@@ -1,13 +1,19 @@
 import csv
+import datetime
 import time
 
 import numpy as np
 
 from contagio.metapop import load_network
-from contagio.score import ensemble, observed, score
+from contagio.score import START, ensemble, observed, score
 
 R0S = np.round(np.arange(1.3, 2.21, 0.1), 2)
 INITIALS = (1, 2, 5, 10, 20, 50, 100)
+# Balcan et al.'s extras (milestone 7, experiment 1): a third of infections asymptomatic and half as
+# infectious, symptomatic people flying half as often, and R = 0.9 in Mexico from 24 April to 10 May
+# (days 65 to 81 after 18 February)
+BALCAN = dict(asymptomatic=0.33, asymptomatic_infectiousness=0.5, symptomatic_travel=0.5,
+              interventions=[('MEX', 65, 81, 0.9)])
 FITS = [  # (name, seeding countries, sets whose dates are fitted)
     ('Mexico, 11 countries', ['MEX'], ('fitting',)),
     ('Mexico, 12 countries', ['MEX'], ('fitting', 'us')),
@@ -48,11 +54,11 @@ def profile(rows):
     return r0s, [best[r] for r in r0s]
 
 
-def grid(countries, populations, travel, origins, obs, runs, days, r0s=R0S, initials=INITIALS):
+def grid(countries, populations, travel, origins, obs, runs, days, r0s=R0S, initials=INITIALS, model=None):
     """Log-likelihood at every (R0, initial) on the grid: list of dicts."""
     rows, start = [], time.time()
     for k, (r0, initial) in enumerate([(r, i) for r in r0s for i in initials], 1):
-        arrivals = ensemble(countries, populations, travel, runs, days, initial, origins=origins, R0=r0)
+        arrivals = ensemble(countries, populations, travel, runs, days, initial, origins=origins, R0=r0, **(model or {}))
         rows.append({'R0': r0, 'initial': initial, 'runs_took_off': len(arrivals),
                      'loglik': round(log_likelihood(arrivals, obs, countries, days), 2)})
         print(f'\r  {k}/{len(r0s) * len(initials)} grid points, {time.time() - start:.0f}s', end='', flush=True)
@@ -60,13 +66,14 @@ def grid(countries, populations, travel, origins, obs, runs, days, r0s=R0S, init
     return rows
 
 
-def main(runs=40, days=90, fits=FITS, r0s=R0S, initials=INITIALS, rescore=True, out='data/fit'):
+def main(runs=40, days=90, fits=FITS, r0s=R0S, initials=INITIALS, rescore=True, out='data/fit', model=None,
+         start=START):
     countries, populations, travel = load_network()
     all_rows, best_rows = [], []
     for name, origins, sets in fits:
-        obs = observed(sets, column='balcan_date')
-        print(f'{name}: {len(obs)} dates, seeded in {"+".join(origins)}')
-        rows = grid(countries, populations, travel, origins, obs, runs, days, r0s, initials)
+        obs = observed(sets, column='balcan_date', start=start)
+        print(f'{name}: {len(obs)} dates, seeded in {"+".join(origins)}, starting {start}')
+        rows = grid(countries, populations, travel, origins, obs, runs, days, r0s, initials, model)
         best = max(rows, key=lambda r: r['loglik'])
         low, high = profile_interval(*profile(rows))
         print(f'  best R0 {best["R0"]} (approx 95%: {low} to {high}), initial {best["initial"]} per country, '
@@ -76,7 +83,7 @@ def main(runs=40, days=90, fits=FITS, r0s=R0S, initials=INITIALS, rescore=True, 
                           'initial': best['initial'], 'loglik': best['loglik']})
 
     if rescore:
-        rescore_held_out(countries, populations, travel, best_rows)
+        rescore_held_out(countries, populations, travel, best_rows, model, start)
 
     for path, rows in ((f'{out}_grid.csv', all_rows), (f'{out}_best.csv', best_rows)):
         with open(path, 'w', newline='') as file:
@@ -86,11 +93,11 @@ def main(runs=40, days=90, fits=FITS, r0s=R0S, initials=INITIALS, rescore=True, 
         print(f'saved {path}')
 
 
-def rescore_held_out(countries, populations, travel, best_rows):
+def rescore_held_out(countries, populations, travel, best_rows, model=None, start=START):
     """Score the main fit on the held-out countries, as in milestone 5 (200 runs, 150 days)."""
     main_fit = best_rows[0]
-    arrivals = ensemble(countries, populations, travel, 200, 150, main_fit['initial'], R0=main_fit['R0'])
-    rho, p, n = score(np.median(arrivals, axis=0), observed(), countries)
+    arrivals = ensemble(countries, populations, travel, 200, 150, main_fit['initial'], R0=main_fit['R0'], **(model or {}))
+    rho, p, n = score(np.median(arrivals, axis=0), observed(start=start), countries)
     print(f'\nheld-out score of the best Mexico-only fit (R0 {main_fit["R0"]}, initial {main_fit["initial"]}): '
           f'rho {rho:.2f} (p {p:.1e}, n {n}); unfitted model was 0.63')
     for r in best_rows:
@@ -106,5 +113,12 @@ if __name__ == '__main__':
         # does a low R0 fit as well given more initial cases? (the quick fit's best at R0 1.3 was its largest, 100)
         main(runs=100, fits=FITS[:1], r0s=(1.1, 1.2, 1.3, 1.4), initials=(100, 200, 500, 1000),
              rescore=False, out='data/fit_low_r0')
+    elif '--balcan' in sys.argv:
+        # the quick fit with Balcan et al.'s extras: does R0 move from 1.5 towards their 1.75?
+        main(runs=100, fits=FITS[:1], out='data/fit_balcan', model=BALCAN)
+    elif '--start' in sys.argv:
+        # milestone 7: start a week earlier and a week later than 18 February (Balcan et al.: R0 1.65 and 1.89)
+        for shift, name in ((-7, 'early'), (7, 'late')):
+            main(runs=100, fits=FITS[:1], out=f'data/fit_start_{name}', start=START + datetime.timedelta(days=shift))
     else:
         main()
