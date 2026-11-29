@@ -99,3 +99,14 @@ def test_intervention_sets_R_in_that_country_only():
     assert controlled[-1, 2, 0] < free[-1, 2, 0] / 10  # R 0.9 from day 10: country 0's epidemic shrinks
     # country 1 untouched: not identical, since both countries draw from one random stream, but close
     assert controlled[-1, 2, 1] == pytest.approx(free[-1, 2, 1], rel=0.1)
+
+
+def test_travel_cut_blocks_flights_to_and_from_a_country():
+    # 0 -> 1 -> 2: cutting all flights at 1 from day 0 stops the chain at 0
+    populations = np.array([100_000, 100_000, 100_000])
+    travel = np.array([[0, 500, 0], [0, 0, 500], [0, 0, 0]])
+    kwargs = dict(seeds=[0], initial=100, R0=1.75, travel=travel, seed=0)
+    _, free = stochastic_seir(populations, 40, **kwargs)
+    _, cut = stochastic_seir(populations, 40, travel_cuts=[(1, 0, 40, 1.0)], **kwargs)
+    assert np.isfinite(free).all()
+    assert np.isnan(cut[1]) and np.isnan(cut[2])

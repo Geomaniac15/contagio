@@ -35,8 +35,9 @@ def ensemble(countries, populations, travel, runs=200, days=150, initial=10, ori
     model: passed on to stochastic_seir, e.g. R0. Run r always uses random seed r, so ensembles
     with different parameters share random numbers and compare with less noise."""
     seeds = [countries.index(c) for c in (origins or [origin])]
-    if 'interventions' in model:  # given by ISO3 code, the model wants country indices
-        model = {**model, 'interventions': [(countries.index(c), *rest) for c, *rest in model['interventions']]}
+    for key in ('interventions', 'travel_cuts'):  # given by ISO3 code, the model wants country indices
+        if key in model:
+            model = {**model, key: [(countries.index(c), *rest) for c, *rest in model[key]]}
     arrivals = []
     for run in range(runs):
         history, arrival = stochastic_seir(populations, days, seeds=seeds, initial=initial,

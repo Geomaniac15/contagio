@@ -21,7 +21,7 @@ def load_network(path='data/network_passengers.csv', pop=None):
 
 def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, infectious=2.5, dt=0.1, seed=None, travel=None,
                     source=None, asymptomatic=0.0, asymptomatic_infectiousness=0.5, symptomatic_travel=1.0,
-                    interventions=()):
+                    interventions=(), travel_cuts=()):
     """Stochastic SEIR in each country, with infected people (E and I) flying between countries.
     populations: 1-D array, one entry per country. travel[i, j]: passengers per day from i to j (None for no travel).
     Returns (history, arrival): history[day, compartment (S, E, I, R), country] of people, and
@@ -34,6 +34,8 @@ def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, in
         the rate of symptomatic ones. R0 stays the average over both, so beta is raised to match.
     symptomatic_travel: how often symptomatic people fly, relative to everyone else (Balcan et al.: 0.5).
     interventions: (country index, first day, last day, R) entries; R applies in that country on those days.
+    travel_cuts: (country index, first day, last day, cut) entries; flights to and from that country carry a
+        share `cut` fewer passengers on those days (Bajardi et al. 2011: about 0.4 for Mexico from late April).
     I in history is symptomatic plus asymptomatic; the starting cases are symptomatic."""
     rng = np.random.default_rng(seed)
     S = np.array(populations, dtype=np.int64)
@@ -74,10 +76,17 @@ def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, in
                       R + new_recovered + recovered_asymptomatic)
 
         if p_travel is not None:
+            p_now = p_travel
+            for country, first, last, cut in travel_cuts:
+                if first <= day < last + 1:
+                    if p_now is p_travel:
+                        p_now = p_travel.copy()
+                    p_now[country] *= 1 - cut
+                    p_now[:, country] *= 1 - cut
             groups = [(E, 1.0), (I, symptomatic_travel)] + ([(A, 1.0)] if asymptomatic else [])
             for X, rate in groups:
                 for i in np.flatnonzero(X):  # only countries with someone to move
-                    p = p_travel[i] * rate
+                    p = p_now[i] * rate
                     moved = rng.multinomial(X[i], np.append(p, 1 - p.sum()))[:-1]
                     if source is not None:
                         newly = (moved > 0) & np.isnan(arrival) & (source < 0)
