@@ -1,0 +1,8 @@
+                none: 175 runs took off; delay over 90 reported countries: median 0.0 days, 90th percentile 0.0, max 0.0; rho 0.71
+   40% from 24 April: 175 runs took off; delay over 90 reported countries: median 1.5 days, 90th percentile 3.3, max 4.5; rho 0.70
+   70% from 24 April: 175 runs took off; delay over 90 reported countries: median 3.3 days, 90th percentile 5.5, max 8.0; rho 0.70
+   90% from 24 April: 175 runs took off; delay over 90 reported countries: median 5.4 days, 90th percentile 9.9, max 14.6; rho 0.71
+  40% from the start: 174 runs took off; delay over 90 reported countries: median 3.9 days, 90th percentile 5.1, max 6.9; rho 0.71
+  70% from the start: 174 runs took off; delay over 90 reported countries: median 9.8 days, 90th percentile 11.7, max 13.2; rho 0.71
+  90% from the start: 174 runs took off; delay over 90 reported countries: median 18.8 days, 90th percentile 19.9, max 22.3; rho 0.72
+saved data/restrictions.csv (median arrival day per country and scenario; 151 = never reached)
