@@ -2,8 +2,9 @@
 initial cases and detection delay from the first-case days of the 11 fitting countries.
 
 python -m contagio.inference simulate 10000   # draws from the prior and simulates (all cores); data/sbi_sims.npz
-python -m contagio.inference check             # trains on 90%, checks the true values are recovered on the rest
-python -m contagio.inference posterior         # trains on everything: posterior for 2009 and predictive check
+python -m contagio.inference check [N]         # trains on all but 1,000, checks the true values are recovered on them
+python -m contagio.inference posterior [N]     # trains on everything: posterior for 2009 and predictive check
+                                               # N: networks in the ensemble (default 5; 1 = a single network)
 python -m contagio.inference windows           # R0 for narrower start dates, from the saved posterior draws
 python -m contagio.inference plot              # figures/sbi_corner.png and figures/sbi_predictive.png
 """
@@ -89,20 +90,25 @@ def simulate_many(n, seed=0, workers=None, out=SIMS):
     return theta, x
 
 
-def train(theta, x, low=LOW, high=HIGH, seed=0):
+def train(theta, x, low=LOW, high=HIGH, seed=0, networks=1):
     """Neural posterior estimate (normalising flow) on the simulations that took off. low, high: the prior the
-    simulations were drawn from (stored with them, so older simulations are not trained against a newer prior)."""
+    simulations were drawn from (stored with them, so older simulations are not trained against a newer prior).
+    networks > 1: that many networks from different random starts, combined as an equal mixture; a single network
+    tends to be overconfident and the mixture less so. Returns (posterior, list of the single networks' posteriors)."""
     import torch
-    from sbi.inference import NPE
+    from sbi.inference import NPE, EnsemblePosterior
     from sbi.utils import BoxUniform
 
-    torch.manual_seed(seed)
     keep = ~np.isnan(x).any(axis=1)
     prior = BoxUniform(torch.tensor(low, dtype=torch.float32), torch.tensor(high, dtype=torch.float32))
-    inference = NPE(prior=prior)
-    inference.append_simulations(torch.tensor(theta[keep], dtype=torch.float32),
-                                 torch.tensor(x[keep], dtype=torch.float32)).train()
-    return inference.build_posterior()
+    singles = []
+    for k in range(networks):
+        torch.manual_seed(seed + k)
+        inference = NPE(prior=prior)
+        inference.append_simulations(torch.tensor(theta[keep], dtype=torch.float32),
+                                     torch.tensor(x[keep], dtype=torch.float32)).train()
+        singles.append(inference.build_posterior())
+    return (singles[0] if networks == 1 else EnsemblePosterior(singles)), singles
 
 
 def sample(posterior, x, n=2000):
@@ -118,20 +124,25 @@ def coverage(true, samples, level=0.9):
     return ((true >= low) & (true <= high)).mean(axis=0)
 
 
-def check(tests=200, path=SIMS):
-    """Validation first: train on all but `tests` simulations, then recover the known parameters of the rest."""
+def check(tests=1000, path=SIMS, networks=5):
+    """Validation first: train on all but `tests` simulations, then recover the known parameters of the rest.
+    Reports the first network alone and the ensemble of `networks`, so the gain from the ensemble shows directly.
+    With 1,000 tests a coverage figure is good to about +-1 point (one standard error; 200 gave about +-2)."""
     data = np.load(path)
     theta, x = data['theta'], data['x']
     keep = np.flatnonzero(~np.isnan(x).any(axis=1))
     test, fit = keep[-tests:], keep[:-tests]
-    posterior = train(theta[fit], x[fit], *prior_of(data))
-    samples = np.array([sample(posterior, x[i], 500) for i in test])
-    cover = coverage(theta[test], samples)
-    width = (np.percentile(samples, 95, axis=1) - np.percentile(samples, 5, axis=1)).mean(axis=0)
+    ensemble, singles = train(theta[fit], x[fit], *prior_of(data), networks=networks)
     print(f'{len(fit)} training simulations, {len(test)} test cases with known parameters')
-    for name, c, w, lo, hi in zip(NAMES, cover, width, *prior_of(data)):
-        print(f'  {name:>13}: true value inside the 90% interval {c:.0%} of the time; '
-              f'interval width {w:.2f} (prior {hi - lo:.1f})')
+    versions = [('single network', singles[0])] + ([(f'ensemble of {networks}', ensemble)] if networks > 1 else [])
+    for label, posterior in versions:
+        samples = np.array([sample(posterior, x[i], 500) for i in test])
+        cover = coverage(theta[test], samples)
+        width = (np.percentile(samples, 95, axis=1) - np.percentile(samples, 5, axis=1)).mean(axis=0)
+        print(label)
+        for name, c, w, lo, hi in zip(NAMES, cover, width, *prior_of(data)):
+            print(f'  {name:>13}: true value inside the 90% interval {c:.0%} of the time; '
+                  f'interval width {w:.2f} (prior {hi - lo:.1f})', flush=True)
 
 
 def prior_of(data):
@@ -142,14 +153,14 @@ def prior_of(data):
 
 
 def posterior_2009(path=SIMS, out='data/sbi_posterior.csv', predictive=200, workers=None,
-                   predictive_out='data/sbi_predictive.npz'):
+                   predictive_out='data/sbi_predictive.npz', networks=5):
     """Posterior for 2009, then the posterior predictive check: simulate `predictive` posterior draws and see
     whether the real dates look like typical simulated ones (data/sbi_predictive.npz)."""
     from multiprocessing import Pool
 
     data = np.load(path)
     low, high = prior_of(data)
-    posterior = train(data['theta'], data['x'], low, high)
+    posterior, _ = train(data['theta'], data['x'], low, high, networks=networks)
     samples = sample(posterior, observed_x(), 10000)
     for name, s, lo, hi in zip(NAMES, samples.T, low, high):
         edge = ' (presses on the prior edge)' if min(np.percentile(s, 1) - lo, hi - np.percentile(s, 99)) < 0.02 * (hi - lo) else ''
@@ -277,9 +288,9 @@ if __name__ == '__main__':
     if mode == 'simulate':
         simulate_many(int(sys.argv[2]) if sys.argv[2:] else 10000)
     elif mode == 'check':
-        check()
+        check(networks=int(sys.argv[2]) if sys.argv[2:] else 5)
     elif mode == 'posterior':
-        posterior_2009()
+        posterior_2009(networks=int(sys.argv[2]) if sys.argv[2:] else 5)
     elif mode == 'windows':
         windows()
     elif mode == 'plot':
