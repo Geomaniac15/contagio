@@ -168,6 +168,20 @@ Not beating effective distance would still be a result.
     - Status: `python -m contagio.inference simulate N`, `check`, `posterior`. Neural posterior estimation (`sbi` 0.27) of R0 (1.1 to 2.2), start date (18 February +-21 days), log10 initial cases (1 to 100) and detection delay (mean 0 to 14 days, exponential per country, so not just a shift like the start date), uniform priors. Data: first-case days of the 11 fitting countries (`balcan_date`), not reached by day 90 = 91; runs that die out are repeated, as 2009's did not.
         - First run, 10,000 simulations (7.5 minutes on 10 cores). Check on 200 held-back simulations: true value inside the 90% interval 88% of the time for R0, 84% initial cases, 81% start date, 80% delay, so slightly overconfident apart from R0; more simulations needed. The 11 dates constrain R0 (interval 0.54 of the prior's 1.1) much more than start date (27.6 of 42 days) or delay (10.3 of 14).
         - 2009 posterior: R0 1.83 (90%: 1.52 to 2.11), start +15 days (5 March; -3 to +20), about 4 initial cases (1 to 27), delay 5.8 days (1.0 to 11.7). R0 and start correlate +0.56: freeing the start date gives the late-start, higher-R0 trade-off the start-date runs hinted at. Balcan et al.'s 1.75 is central, Fraser et al.'s 1.4 to 1.6 at the bottom edge. The start date presses on its prior's upper edge (+21), so the prior was too narrow.
+        - Second run, start prior widened to +42 (1 April; the first fitting date is day 38), 30,000 simulations (21 minutes). Check: 83% R0, 90% start, 86% initial, 80% delay. Three times the simulations did not fix R0 or delay, so the overconfidence is probably not sample size; likely suspects are the rounded start and initial cases and the censored day 91, which make the data lumpy. Open: an ensemble of networks, 1,000 test cases, or unrounded parameters.
+        - 2009 posterior: R0 1.96 (90%: 1.57 to 2.17, against the 2.2 edge; 22% of draws above 2.1), start +25 (15 March; -2 to +37), about 9 initial cases (1 to 66), delay 4.1 days (0.7 to 9.2; near 0 is a real bound). R0 and start correlate +0.70. Posterior predictive check (200 posterior draws simulated, `figures/sbi_predictive.png`): every real date inside its simulated 5-95% range, El Salvador lowest (quantile 0.12), but the ranges are about 35 days wide, so it is a weak test.
+        - Main finding: the 11 dates fix a ridge, a later start with a faster epidemic, not R0 alone. Widening the start prior only slid the posterior along it until R0 hit its edge. R0 from arrival dates therefore depends on what is known of the start, which Balcan et al. fixed from La Gloria (their sensitivity: 1.65 to 1.89 for a week either way).
+        - R0 given the start (`python -m contagio.inference windows`: with a uniform prior, a narrower start window just keeps the posterior draws inside it):
+
+            | Start | Share of draws | R0 median (90%) |
+            |---|---|---|
+            | anywhere (-21 to +42) | 100% | 1.96 (1.57 to 2.17) |
+            | 18 February +-7 days | 7.8% | 1.64 (1.47 to 1.91) |
+            | 18 February +-3 days | 3.4% | 1.63 (1.49 to 1.87) |
+            | 25 February to 11 March | 24% | 1.83 (1.59 to 2.13) |
+            | 11 March to 1 April | 65% | 2.03 (1.75 to 2.18) |
+
+            With Balcan et al.'s start, R0 is 1.64 (1.47 to 1.91): above the grid fit's 1.5, mainly because the per-country delay is now modelled, and Balcan et al.'s 1.75 is inside. The 18 February +-7 window has only about 780 draws, so its interval edges are rough. A start as late as mid-March is hard to square with the first US onset on 28 March (day 38) and La Gloria's cases from February, so a start prior from that evidence (say 1 February to 10 March), with R0 allowed up to 3, is the next run if needed.
 - [ ] 9. **Flight data quality.**
     - Done: change in score between the crudest and best network measured.
 
