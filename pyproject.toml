@@ -10,6 +10,7 @@ dependencies = [
     'matplotlib>=3.8',
     'requests>=2.34',
     "plotly>=7.2.0",
+    "sbi>=0.27.0",
 ]
 
 [dependency-groups]
