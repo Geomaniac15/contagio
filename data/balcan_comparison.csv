@@ -1,0 +1,10 @@
+countries,n,alpha_min,rho,pairs_right,pearson,slope,slope_p
+"78 held-out, WHO dates (ours)",78,none,0.615,0.689,0.588,0.569,1.5e-08
+"78 held-out, WHO dates (ours)",78,0.7,0.596,0.683,0.569,0.769,5.6e-08
+"78 held-out, WHO dates (ours)",78,0.6,0.567,0.664,0.544,0.784,2.7e-07
+"held-out, Balcan dates",79,none,0.632,0.713,0.632,0.617,4.3e-10
+"held-out, Balcan dates",79,0.7,0.617,0.708,0.615,0.837,1.7e-09
+"held-out, Balcan dates",79,0.6,0.592,0.688,0.59,0.853,1.0e-08
+"all 93, Balcan dates (theirs)",93,none,0.736,0.761,0.764,0.839,4.9e-19
+"all 93, Balcan dates (theirs)",93,0.7,0.725,0.757,0.752,1.098,4.0e-18
+"all 93, Balcan dates (theirs)",93,0.6,0.709,0.741,0.736,1.137,4.1e-17
