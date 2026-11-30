@@ -6,3 +6,4 @@ data/raw/
 figures/
 docs/papers/*.pdf
 .DS_Store
+sbi-logs/

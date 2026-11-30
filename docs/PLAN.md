@@ -165,6 +165,9 @@ Not beating effective distance would still be a result.
         - Their check includes the countries they fitted R0 on, so the held-out 0.62 remains the honest score for prediction. On their setup our slope crosses 1 between alpha_min 0.8 and 0.7, slightly milder seasonality than their 0.6 to 0.7, with a lower R0 fitted without seasonality.
 - [ ] 8. **Simulation-based inference.**
     - Done: known parameters recovered from synthetic data, then a posterior for 2009 compared with R0 = 1.75.
+    - Status: `python -m contagio.inference simulate N`, `check`, `posterior`. Neural posterior estimation (`sbi` 0.27) of R0 (1.1 to 2.2), start date (18 February +-21 days), log10 initial cases (1 to 100) and detection delay (mean 0 to 14 days, exponential per country, so not just a shift like the start date), uniform priors. Data: first-case days of the 11 fitting countries (`balcan_date`), not reached by day 90 = 91; runs that die out are repeated, as 2009's did not.
+        - First run, 10,000 simulations (7.5 minutes on 10 cores). Check on 200 held-back simulations: true value inside the 90% interval 88% of the time for R0, 84% initial cases, 81% start date, 80% delay, so slightly overconfident apart from R0; more simulations needed. The 11 dates constrain R0 (interval 0.54 of the prior's 1.1) much more than start date (27.6 of 42 days) or delay (10.3 of 14).
+        - 2009 posterior: R0 1.83 (90%: 1.52 to 2.11), start +15 days (5 March; -3 to +20), about 4 initial cases (1 to 27), delay 5.8 days (1.0 to 11.7). R0 and start correlate +0.56: freeing the start date gives the late-start, higher-R0 trade-off the start-date runs hinted at. Balcan et al.'s 1.75 is central, Fraser et al.'s 1.4 to 1.6 at the bottom edge. The start date presses on its prior's upper edge (+21), so the prior was too narrow.
 - [ ] 9. **Flight data quality.**
     - Done: change in score between the crudest and best network measured.
 
