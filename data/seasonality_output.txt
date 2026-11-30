@@ -1,0 +1,8 @@
+alpha_min  runs  rho   slope  AUS (obs 80)  ARG (obs 80)  CHL (obs 89)
+     none   175  0.62  0.57            92.9           70.0           72.3
+      0.9   175  0.61  0.62            93.8           70.0           72.0
+      0.8   175  0.60  0.70            99.0           70.0           71.1
+      0.7   175  0.60  0.77           101.9           69.1           72.2
+      0.6   175  0.57  0.78           108.4           68.0           73.1
+      0.5   175  0.57  0.79           109.5           68.5           73.6
+saved data/seasonality.csv (median arrival day per country; 151 = never reached)
