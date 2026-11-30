@@ -27,3 +27,12 @@ def test_coverage():
     calibrated = data[:, None, :] + rng.normal(size=(500, 1000, 1))  # the exact posterior with a flat prior
     assert abs(coverage(true, calibrated)[0] - 0.9) < 0.05
     assert coverage(true, true[:, None, :] + 5 + rng.normal(size=(500, 1000, 1)))[0] < 0.1  # biased: misses
+
+
+def test_windows_keeps_only_draws_with_the_start_inside(tmp_path):
+    from contagio.inference import windows
+    path = tmp_path / 'post.csv'
+    draws = np.array([[1.5, 0, 0, 1], [1.6, 2, 0, 1], [2.0, 30, 1, 1], [2.1, 35, 1, 1]])
+    np.savetxt(path, draws, delimiter=',', header='R0,start_shift,log10_initial,delay', comments='')
+    (_, _, n_early, r0_early, *_), (_, _, n_late, r0_late, *_) = windows(path, [(-3, 3), (21, 42)])
+    assert (n_early, n_late) == (2, 2) and r0_early == 1.55 and r0_late == 2.05
