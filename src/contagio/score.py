@@ -248,6 +248,40 @@ def plot():
     print('saved figures/scores.png')
 
 
+def balcan_comparison(path='data/seasonality.csv', alphas=('none', '0.7', '0.6'), out='data/balcan_comparison.csv'):
+    """Score the model's median arrival days (from python -m contagio.seasonality, no new simulation) as
+    Balcan et al. did, next to our own scoring: rho, share of country pairs in the right order, Pearson r, and
+    the slope of model day on observed day with its p-value (theirs: 0.98, p 2e-17, at alpha_min 0.7)."""
+    from scipy.stats import linregress
+
+    truth = list(csv.DictReader(open('data/ground_truth.csv')))
+    medians = {r['iso3']: r for r in csv.DictReader(open(path))}
+    day = lambda s: (datetime.date.fromisoformat(s) - START).days
+    setups = [('78 held-out, WHO dates (ours)', ('held_out',), 'who_first_report'),
+              ('held-out, Balcan dates', ('held_out',), 'balcan_date'),
+              ('all 93, Balcan dates (theirs)', ('held_out', 'fitting', 'us', 'excluded'), 'balcan_date')]
+    rows = []
+    for name, sets, column in setups:
+        keep = [r for r in truth if r['set'] in sets and r[column] and r['iso3'] in medians]
+        obs = np.array([day(r[column]) for r in keep])
+        i, j = np.triu_indices(len(obs), 1)
+        for alpha in alphas:
+            model = np.array([float(medians[r['iso3']][f'median_{alpha}']) for r in keep])
+            fit = linregress(obs, model)
+            right = np.mean(np.sign(model[i] - model[j]) * np.sign(obs[i] - obs[j]) > 0)
+            rows.append({'countries': name, 'n': len(keep), 'alpha_min': alpha,
+                         'rho': round(spearmanr(model, obs)[0], 3), 'pairs_right': round(right, 3),
+                         'pearson': round(fit.rvalue, 3), 'slope': round(fit.slope, 3), 'slope_p': f'{fit.pvalue:.1e}'})
+            r = rows[-1]
+            print(f'{name:>30} (n {r["n"]}), alpha_min {alpha:>4}: rho {r["rho"]:.2f}, pairs right {right:.0%}, '
+                  f'pearson {r["pearson"]:.2f}, slope {r["slope"]:.2f} (p {r["slope_p"]})')
+    with open(out, 'w', newline='') as file:
+        writer = csv.DictWriter(file, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f'saved {out}')
+
+
 if __name__ == '__main__':
     import sys
-    plot() if sys.argv[1:] == ['plot'] else main()
+    {'plot': plot, 'balcan': balcan_comparison}.get(sys.argv[1] if sys.argv[1:] else '', main)()
