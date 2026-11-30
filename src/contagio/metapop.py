@@ -21,7 +21,7 @@ def load_network(path='data/network_passengers.csv', pop=None):
 
 def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, infectious=2.5, dt=0.1, seed=None, travel=None,
                     source=None, asymptomatic=0.0, asymptomatic_infectiousness=0.5, symptomatic_travel=1.0,
-                    interventions=(), travel_cuts=()):
+                    interventions=(), travel_cuts=(), seasonality=None):
     """Stochastic SEIR in each country, with infected people (E and I) flying between countries.
     populations: 1-D array, one entry per country. travel[i, j]: passengers per day from i to j (None for no travel).
     Returns (history, arrival): history[day, compartment (S, E, I, R), country] of people, and
@@ -36,6 +36,7 @@ def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, in
     interventions: (country index, first day, last day, R) entries; R applies in that country on those days.
     travel_cuts: (country index, first day, last day, cut) entries; flights to and from that country carry a
         share `cut` fewer passengers on those days (Bajardi et al. 2011: about 0.4 for Mexico from late April).
+    seasonality: optional array [day, country] multiplying transmission on each day (see seasonal_factors).
     I in history is symptomatic plus asymptomatic; the starting cases are symptomatic."""
     rng = np.random.default_rng(seed)
     S = np.array(populations, dtype=np.int64)
@@ -62,6 +63,8 @@ def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, in
         for country, first, last, r in interventions:
             if first <= day < last + 1:
                 scale[country] = r / R0
+        if seasonality is not None:
+            scale = scale * seasonality[min(int(day), len(seasonality) - 1)]
         infecting = I + asymptomatic_infectiousness * A if asymptomatic else I
         new_exposed = rng.binomial(S, -np.expm1(-beta * scale * infecting / populations * dt))
         onset = rng.binomial(E, p_onset)
