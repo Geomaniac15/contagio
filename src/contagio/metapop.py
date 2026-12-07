@@ -19,9 +19,17 @@ def load_network(path='data/network_passengers.csv', pop=None):
     return countries, np.array([pop[c] for c in countries], dtype=np.int64), travel
 
 
+def _travel_steps(p):
+    """(chance per step of leaving each patch, every row's cumulative probabilities laid end to end, row i offset
+    by 2 i so the whole thing is sorted: row sums are far below 1, so one searchsorted serves every origin)."""
+    leave = p.sum(axis=1)
+    assert leave.max() < 1, 'more than everyone leaves in one step: lower dt'
+    return leave, (np.cumsum(p, axis=1) + 2.0 * np.arange(len(p))[:, None]).ravel()
+
+
 def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, infectious=2.5, dt=0.1, seed=None, travel=None,
                     source=None, asymptomatic=0.0, asymptomatic_infectiousness=0.5, symptomatic_travel=1.0,
-                    interventions=(), travel_cuts=(), seasonality=None):
+                    interventions=(), travel_cuts=(), seasonality=None, fast_travel=False):
     """Stochastic SEIR in each country, with infected people (E and I) flying between countries.
     populations: 1-D array, one entry per country. travel[i, j]: passengers per day from i to j (None for no travel).
     Returns (history, arrival): history[day, compartment (S, E, I, R), country] of people, and
@@ -37,6 +45,8 @@ def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, in
     travel_cuts: (country index, first day, last day, cut) entries; flights to and from that country carry a
         share `cut` fewer passengers on those days (Bajardi et al. 2011: about 0.4 for Mexico from late April).
     seasonality: optional array [day, country] multiplying transmission on each day (see seasonal_factors).
+    fast_travel: draw how many leave each patch, then each traveller's destination, all patches at once. The same
+        distribution as one multinomial per patch but different random numbers; for thousands of patches (airports).
     I in history is symptomatic plus asymptomatic; the starting cases are symptomatic."""
     rng = np.random.default_rng(seed)
     S = np.array(populations, dtype=np.int64)
@@ -51,6 +61,8 @@ def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, in
     p_onset, p_recover = dt / latent, dt / infectious
     # chance per step that one person in country i flies to country j
     p_travel = None if travel is None else travel / np.asarray(populations)[:, None] * dt
+    if fast_travel and p_travel is not None:
+        steps = _travel_steps(p_travel)
 
     arrival = np.full(len(S), np.nan)
     arrival[list(seeds)] = 0
@@ -87,7 +99,20 @@ def stochastic_seir(populations, days, seeds, initial=1, R0=1.75, latent=1.1, in
                     p_now[country] *= 1 - cut
                     p_now[:, country] *= 1 - cut
             groups = [(E, 1.0), (I, symptomatic_travel)] + ([(A, 1.0)] if asymptomatic else [])
-            for X, rate in groups:
+            if fast_travel:
+                leave, flat = steps if p_now is p_travel else _travel_steps(p_now)
+                for X, rate in groups:
+                    origin = np.repeat(np.arange(len(X)), rng.binomial(X, np.minimum(leave * rate, 1)))
+                    if len(origin):
+                        # destination: where a uniform draw lands in the origin's row of cumulative probabilities
+                        u = origin * 2.0 + rng.random(len(origin)) * leave[origin]
+                        dest = np.searchsorted(flat, u, side='right') - origin * len(X)
+                        if source is not None:
+                            newly = np.isnan(arrival[dest]) & (source[dest] < 0)
+                            source[dest[newly]] = origin[newly]
+                        X -= np.bincount(origin, minlength=len(X))
+                        X += np.bincount(dest, minlength=len(X))
+            for X, rate in ([] if fast_travel else groups):
                 for i in np.flatnonzero(X):  # only countries with someone to move
                     p = p_now[i] * rate
                     moved = rng.multinomial(X[i], np.append(p, 1 - p.sum()))[:-1]

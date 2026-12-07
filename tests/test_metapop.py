@@ -110,3 +110,25 @@ def test_travel_cut_blocks_flights_to_and_from_a_country():
     _, cut = stochastic_seir(populations, 40, travel_cuts=[(1, 0, 40, 1.0)], **kwargs)
     assert np.isfinite(free).all()
     assert np.isnan(cut[1]) and np.isnan(cut[2])
+
+
+def test_fast_travel_moves_people_like_the_multinomial():
+    # no infection or recovery to speak of, so after a day only travel has changed where the 2,000 cases are
+    travel = np.array([[0, 3000, 1000, 0], [0, 0, 0, 0], [500, 0, 0, 500], [0, 0, 0, 0]], dtype=float)
+    pops = np.array([10000, 10000, 10000, 10000])
+    def where(fast):
+        runs = [stochastic_seir(pops, 1, seeds=[0, 2], initial=1000, R0=1e-9, latent=1e9, infectious=1e9,
+                                travel=travel, seed=s, fast_travel=fast)[0][-1, 2] for s in range(300)]
+        return np.mean(runs, axis=0), np.std(runs, axis=0)
+    (slow, spread), (fast, _) = where(False), where(True)
+    assert fast.sum() == 2000 and fast[3] > 0
+    assert np.all(np.abs(fast - slow) < 4 * spread / np.sqrt(300) + 1e-9)
+
+
+def test_fast_travel_records_where_each_country_was_seeded_from():
+    travel = np.array([[0, 5000, 0], [0, 0, 5000], [0, 0, 0]], dtype=float)
+    source = np.full(3, -1)
+    _, arrival = stochastic_seir(np.array([10**6] * 3), 30, seeds=[0], initial=50, R0=2, travel=travel, seed=1,
+                                 source=source, fast_travel=True)
+    assert arrival[0] == 0 and 0 < arrival[1] < arrival[2]
+    assert source.tolist() == [-1, 0, 1]

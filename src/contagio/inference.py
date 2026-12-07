@@ -2,6 +2,8 @@
 initial cases and detection delay from the first-case days of the 11 fitting countries.
 
 python -m contagio.inference simulate 10000   # draws from the prior and simulates (all cores); data/sbi_sims.npz
+python -m contagio.inference simulate 300000 3/10  # only part 3 of 10 (for a cluster job each); data/sbi_sims_part3.npz
+python -m contagio.inference merge 10          # joins parts 0 to 9 into data/sbi_sims.npz
 python -m contagio.inference check [N]         # trains on all but 1,000, checks the true values are recovered on them
 python -m contagio.inference posterior [N]     # trains on everything: posterior for 2009 and predictive check
                                                # N: networks in the ensemble (default 5; 1 = a single network)
@@ -21,9 +23,10 @@ from contagio.score import START, observed
 
 NAMES = ['R0', 'start_shift', 'log10_initial', 'delay']  # start_shift: days after 18 February
 LOW = np.array([1.1, -21.0, 0.0, 0.0])
+# R0 up to 3: with 2.2 the R0-start ridge ran into the edge; now the start bound (day 42) ends it instead
 # start up to 1 April (day 42): the first fitting country's date is day 38. Initial 1 to 100 cases; delay: mean days
 # from arrival to the recorded date
-HIGH = np.array([2.2, 42.0, 2.0, 14.0])
+HIGH = np.array([3.0, 42.0, 2.0, 14.0])
 HORIZON = 90  # days after 18 February; a country not reached by then gets HORIZON + 1
 SIMS = 'data/sbi_sims.npz'
 
@@ -45,17 +48,24 @@ def observed_x():
     return np.array([obs[c] for c in sorted(obs)], dtype=float)
 
 
+def whole_cases(value, rng):
+    """value cases as a whole number, rounded up with probability equal to the fraction (2.3: 3 with chance 0.3),
+    so the count is right on average and the simulated data change smoothly with log10_initial."""
+    return int(value) + int(rng.random() < value - int(value))
+
+
 def simulate(theta, index, horizon=HORIZON, attempts=50):
     """First-case day of each fitting country for parameters theta = (R0, start_shift, log10_initial, delay).
-    The run starts start_shift days after 18 February with round(10**log10_initial) cases in Mexico, and is
+    The run starts start_shift days after 18 February (not rounded: the run starts on the day before and the
+    fraction is added to every date) with 10**log10_initial cases in Mexico (see whole_cases), and is
     repeated with new random numbers until it takes off (2009's did). Each reached country's date is its arrival
     plus an exponential delay with mean `delay` (detection and reporting), so a common delay is not just a shift,
     which the start date already is. Days count from 18 February; not reached by `horizon`: horizon + 1."""
     countries, populations, travel, targets = network()
     R0, shift, log_initial, delay = theta
-    shift, initial = int(round(shift)), int(round(10 ** log_initial))
-    days = horizon - shift
+    days = horizon - int(np.floor(shift))
     for attempt in range(attempts):
+        initial = whole_cases(10 ** log_initial, np.random.default_rng([index, attempt, 2]))
         history, arrival = stochastic_seir(populations, days, seeds=[countries.index('MEX')], initial=initial,
                                            R0=R0, travel=travel, seed=[index, attempt])
         if len(history) == days + 1:
@@ -72,22 +82,40 @@ def _simulate_one(args):
     return simulate(*args)
 
 
-def simulate_many(n, seed=0, workers=None, out=SIMS):
-    """n draws from the uniform prior, simulated on all cores; saved to `out` as theta [n, 4] and x [n, 11]."""
+def simulate_many(n, seed=0, workers=None, out=SIMS, part=None):
+    """n draws from the uniform prior, simulated on all cores; saved to `out` as theta [n, 4] and x [n, 11].
+    part=(i, k): only the i-th of k equal slices, saved as ..._part{i}.npz. Every draw keeps its index and so its
+    random numbers, so the merged parts are exactly what one run of n would give."""
     from multiprocessing import Pool
 
     theta = LOW + (HIGH - LOW) * np.random.default_rng(seed).random((n, len(NAMES)))
+    indices = np.arange(n)
+    if part:
+        i, k = part
+        indices = indices[i * n // k:(i + 1) * n // k]
+        out = out.replace('.npz', f'_part{i}.npz')
+    # the cores Slurm gave this job (Linux), not every core on the node
+    workers = workers or (len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else os.cpu_count())
     start, x = time.time(), []
-    with Pool(workers or os.cpu_count()) as pool:
-        for k, xi in enumerate(pool.imap(_simulate_one, [(t, i) for i, t in enumerate(theta)], chunksize=8), 1):
+    with Pool(workers) as pool:
+        for k, xi in enumerate(pool.imap(_simulate_one, [(theta[i], i) for i in indices], chunksize=8), 1):
             x.append(xi)
-            if k % 100 == 0 or k == n:
-                print(f'\r  {k}/{n} simulations, {time.time() - start:.0f}s', end='', flush=True)
+            if k % 100 == 0 or k == len(indices):
+                print(f'\r  {k}/{len(indices)} simulations, {time.time() - start:.0f}s', end='', flush=True)
     print()
     x = np.array(x)
-    np.savez(out, theta=theta, x=x, low=LOW, high=HIGH)
-    print(f'saved {out}: {np.isnan(x).any(axis=1).sum()} of {n} never took off')
-    return theta, x
+    np.savez(out, theta=theta[indices], x=x, low=LOW, high=HIGH)
+    print(f'saved {out}: {np.isnan(x).any(axis=1).sum()} of {len(indices)} never took off')
+    return theta[indices], x
+
+
+def merge(k, out=SIMS):
+    """Join parts 0 to k - 1 written by simulate_many(part=...) into `out`, in order."""
+    parts = [np.load(out.replace('.npz', f'_part{i}.npz')) for i in range(k)]
+    assert all((p['low'] == parts[0]['low']).all() and (p['high'] == parts[0]['high']).all() for p in parts)
+    theta, x = (np.concatenate([p[key] for p in parts]) for key in ('theta', 'x'))
+    np.savez(out, theta=theta, x=x, low=parts[0]['low'], high=parts[0]['high'])
+    print(f'saved {out}: {len(x)} simulations from {k} parts')
 
 
 def train(theta, x, low=LOW, high=HIGH, seed=0, networks=1):
@@ -105,8 +133,10 @@ def train(theta, x, low=LOW, high=HIGH, seed=0, networks=1):
     for k in range(networks):
         torch.manual_seed(seed + k)
         inference = NPE(prior=prior)
+        # sbi's default batch of 200 up to 60,000 simulations, larger beyond so an epoch takes the same number of steps
         inference.append_simulations(torch.tensor(theta[keep], dtype=torch.float32),
-                                     torch.tensor(x[keep], dtype=torch.float32)).train()
+                                     torch.tensor(x[keep], dtype=torch.float32)).train(
+            training_batch_size=max(200, int(keep.sum()) // 300))
         singles.append(inference.build_posterior())
     return (singles[0] if networks == 1 else EnsemblePosterior(singles)), singles
 
@@ -286,7 +316,10 @@ def windows(path='data/sbi_posterior.csv', windows=WINDOWS):
 if __name__ == '__main__':
     mode = sys.argv[1] if sys.argv[1:] else ''
     if mode == 'simulate':
-        simulate_many(int(sys.argv[2]) if sys.argv[2:] else 10000)
+        part = tuple(map(int, sys.argv[3].split('/'))) if sys.argv[3:] else None
+        simulate_many(int(sys.argv[2]) if sys.argv[2:] else 10000, part=part)
+    elif mode == 'merge':
+        merge(int(sys.argv[2]))
     elif mode == 'check':
         check(networks=int(sys.argv[2]) if sys.argv[2:] else 5)
     elif mode == 'posterior':

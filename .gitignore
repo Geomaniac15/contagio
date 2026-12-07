@@ -6,3 +6,5 @@ data/raw/
 docs/papers/*.pdf
 .DS_Store
 sbi-logs/
+hex/logs/
+data/sbi_sims_part*.npz
