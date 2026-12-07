@@ -1,0 +1,12 @@
+ unweighted: 175 runs took off; model rho 0.47, effective distance rho 0.28 (78 countries)
+   airlines: 173 runs took off; model rho 0.53, effective distance rho 0.46 (78 countries)
+    gravity: 174 runs took off; model rho 0.51, effective distance rho 0.45 (78 countries)
+      seats: 173 runs took off; model rho 0.58, effective distance rho 0.52 (78 countries)
+ passengers: 175 runs took off; model rho 0.62, effective distance rho 0.53 (78 countries)
+
+model on each network minus model on passengers, 95% interval from resampling countries:
+ unweighted: -0.14 (-0.28 to -0.02)
+   airlines: -0.08 (-0.16 to -0.02)
+    gravity: -0.11 (-0.31 to +0.08)
+      seats: -0.03 (-0.11 to +0.04)
+saved data/quality.csv (median arrival day and effective distance per held-out country and network)
