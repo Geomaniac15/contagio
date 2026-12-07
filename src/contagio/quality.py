@@ -68,7 +68,8 @@ def main(runs=200, days=150, R0=1.5, initial=5, out='data/quality.csv'):
 
 
 def plot(path='data/quality.csv', resamples=1000, seed=0):
-    """figures/quality.png from data/quality.csv (no simulation): rho with a 95% interval from resampling countries."""
+    """figures/quality.png from data/quality.csv (no simulation). Left: rho with a 95% interval from resampling
+    countries. Right: the model on each network minus on passengers, paired on the same resamples."""
     import matplotlib.pyplot as plt
     from scipy.stats import spearmanr
 
@@ -78,7 +79,9 @@ def plot(path='data/quality.csv', resamples=1000, seed=0):
     picks = np.random.default_rng(seed).integers(len(rows), size=(resamples, len(rows)))
     ink, muted, model_colour, eff_colour = '#333333', '#9a9a9a', '#c4342d', '#2b6cb0'
 
-    fig, ax = plt.subplots(figsize=(8, 5), constrained_layout=True)
+    labels = ['unweighted\nroutes', 'airlines\nper route', 'gravity\nmodel', 'seat\ncapacity', 'passenger\nnumbers']
+    fig, (ax, paired) = plt.subplots(1, 2, figsize=(13, 5), width_ratios=[1.4, 1], constrained_layout=True)
+    fig.suptitle(f'Does flight data quality matter? Arrival order of H1N1 in {len(rows)} held-out countries')
     x = np.arange(len(NAMES))
     for prefix, label, colour, shift in (('model', 'model (median of runs)', model_colour, -0.06),
                                          ('effective', 'effective distance', eff_colour, 0.06)):
@@ -92,15 +95,34 @@ def plot(path='data/quality.csv', resamples=1000, seed=0):
         rho = np.array(rho)
         ax.errorbar(x + shift, rho, yerr=[rho - low, np.array(high) - rho], fmt='o-', color=colour,
                     linewidth=2, markersize=8, capsize=0, elinewidth=1, label=label)
-    ax.set_xticks(x, ['unweighted\nroutes', 'airlines\nper route', 'gravity\nmodel', 'seat\ncapacity',
-                      'passenger\nnumbers'])
+    ax.set_xticks(x, labels)
     ax.set_xlabel('network, crudest to best (all scaled to the same total traffic)')
     ax.set_ylabel('Spearman rho with observed arrival order (bars: 95%)')
-    ax.set_title(f'Does flight data quality matter? Arrival order in {len(rows)} held-out countries', fontsize=10)
+    ax.set_title('Score on each network', fontsize=10)
     ax.legend(frameon=False, loc='lower right')
-    ax.spines[['top', 'right']].set_visible(False)
-    ax.grid(color='#e6e6e6', linewidth=0.6)
-    ax.set_axisbelow(True)
+
+    # 2. paired: same countries scored for both networks, so shared luck cancels (score.bootstrap_difference)
+    countries = [r['iso3'] for r in rows]
+    observed_days = dict(zip(countries, obs))
+    for i, name in enumerate(NAMES[:-1]):
+        diff, low, high, _ = bootstrap_difference(col(f'model_{name}'), col('model_passengers'), observed_days,
+                                                  countries, resamples, seed)
+        colour = model_colour if high < 0 else muted
+        paired.plot([low, high], [i, i], color=colour, linewidth=2, solid_capstyle='round')
+        paired.plot(diff, i, 'o', color=colour, markersize=8)
+        paired.text(diff, i - 0.15, f'{diff:+.2f} ({low:+.2f} to {high:+.2f})', fontsize=8, color=ink, ha='center',
+                    bbox=dict(facecolor='white', edgecolor='none', pad=1))
+    paired.axvline(0, color=ink, linewidth=1, linestyle='--')
+    paired.set_yticks(range(len(NAMES) - 1), labels[:-1])
+    paired.set_ylim(len(NAMES) - 1.5, -0.6)  # top to bottom, room above the first label
+    paired.set_xlim(-0.4, 0.2)
+    paired.set_xlabel('model rho minus model rho on passenger numbers (95% interval)')
+    paired.set_title('Each network against passenger numbers, paired\n(red: clearly worse)', fontsize=10)
+
+    for a in (ax, paired):
+        a.spines[['top', 'right']].set_visible(False)
+        a.grid(color='#e6e6e6', linewidth=0.6)
+        a.set_axisbelow(True)
 
     Path('figures').mkdir(exist_ok=True)
     fig.savefig('figures/quality.png', dpi=150)
