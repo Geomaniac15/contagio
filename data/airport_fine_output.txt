@@ -1,0 +1,6 @@
+
+airport model, Mexico only, 11 countries: best R0 1.5 (approx 95%: 1.4 to 1.5), initial 1 at Mexico City, log-likelihood -39.39; country model: R0 1.5 (1.4 to 1.6), 5 cases, -38.3
+best log-likelihood at each R0: 1.2 -63.1, 1.3 -48.9, 1.4 -40.9, 1.5 -39.4, 1.6 -41.5, 1.7 -47.2
+held-out, airport model at best fit: rho 0.59 (78 countries, 76 runs took off); minus country model -0.03 (-0.11 to +0.05)
+held-out, airport model at R0 1.5, 5 cases: rho 0.59 (78 countries, 173 runs took off); minus country model -0.02 (-0.09 to +0.04)
+saved data/airport_fine_grid.csv and data/airport_fine_scores.csv
